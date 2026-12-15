@@ -115,3 +115,100 @@
 .upload label:focus-within {
   outline: 2px solid #142337;
 }
+.report .pick {
+  border-top: 1px solid #dce3e9;
+  padding: 14px 0;
+  margin: 8px 0 16px;
+}
+.pick legend {
+  font-weight: 700;
+  padding: 0 12px 0 0;
+}
+.pick .chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 7px;
+  margin-top: 6px;
+}
+.chips button {
+  font-size: 14px;
+  font-weight: 500;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 42px;
+  padding: 8px 12px;
+  border-radius: 12px;
+  border: 1px solid #c8d1da;
+  background: #fff;
+}
+.chips button[aria-pressed="true"] {
+  background: #192f47;
+  color: white;
+  border-color: #192f47;
+}
+.chips i {
+  display: inline-block;
+  border: 1px solid #8894a6;
+  border-radius: 50%;
+  width: 15px;
+  height: 15px;
+}
+.palette {
+  margin-top: 12px;
+  padding: 12px;
+  background: #f1f5f8;
+  border-radius: 12px;
+  font-size: 14px;
+  overflow-wrap: anywhere;
+}
+.palette .chips button {
+  padding: 6px 9px;
+}
+.sizes {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 14px;
+}
+.sizes label {
+  min-width: 0;
+}
+.report h3 {
+  margin: 24px 0 12px;
+}
+.fold {
+  padding: 15px;
+  border-radius: 12px;
+  background: #f3f6f9;
+  margin: 14px 0;
+}
+.fold summary {
+  cursor: pointer;
+  color: #77382e;
+  font-weight: 600;
+}
+.report .count {
+  font-weight: 600;
+  color: #813f31;
+}
+.fold .pick {
+  margin-top: 18px;
+}
+.fold .palette {
+  background: white;
+}
+.report .pick legend {
+  font-size: 16px;
+}
+.report .bar .link {
+  width: auto;
+  flex: none;
+  border: 0;
+}
+.report .bar button,
+.details .bar button {
+  text-transform: none;
+}
+.report .bar button:last-child {
+  text-align: right;
+}

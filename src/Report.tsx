@@ -1,3 +1,4 @@
+import { Choices, formatChoices, hasChoices } from "./choices";
 import React, { useState } from "react";
 import { ArrowRight, ChevronLeft, ImagePlus, LockKeyhole } from "lucide-react";
 import { blank, districts, resize, type Case } from "./data";
@@ -11,14 +12,56 @@ import {
 import "./report.css";
 const sexes = ["male", "female"];
 function display(id: string, value: string, t: Translate) {
-  return id === "sex"
+  return id === "sex" && sexes.includes(value)
     ? value === "male"
       ? t("Мужской", "Эркек")
       : t("Женский", "Аял")
     : value;
 }
+function steps(t: Translate) {
+  const [report, person, where, looks, health, photos, contacts] =
+    questionnaire(t);
+  return [
+    {
+      title: t("Кого ищем?", "Кимди издейбиз?"),
+      fields: [...person.fields, ...report.fields],
+    },
+    {
+      ...where,
+      fields: where.fields.map((f) =>
+        f.id === "direction"
+          ? {
+              ...f,
+              label: t(
+                "Куда направлялся или собирался пойти?",
+                "Кайда бараткан же барууну пландаган?",
+              ),
+            }
+          : f,
+      ),
+    },
+    {
+      ...looks,
+      fields: [
+        ...looks.fields,
+        {
+          id: "length",
+          label: t("Длина волос", "Чачтын узундугу"),
+          type: "text",
+          required: false,
+          hint: "",
+        },
+      ],
+    },
+    {
+      title: t("Фотографии и помощь", "Сүрөттөр жана жардам"),
+      fields: [...photos.fields, ...health.fields],
+    },
+    contacts,
+  ];
+}
 export function Details({
-  a,
+  a: raw,
   t,
   edit,
 }: {
@@ -26,9 +69,10 @@ export function Details({
   t: Translate;
   edit?: (step: number) => void;
 }) {
+  const a = formatChoices(raw, t);
   return (
     <div className="details">
-      {questionnaire(t).map(({ title, fields }, i) => (
+      {steps(t).map(({ title, fields }, i) => (
         <section key={i}>
           <div className="bar">
             <strong>
@@ -91,7 +135,7 @@ export function Report({
     [busy, wait] = useState(false),
     [error, fail] = useState(""),
     [editing, edit] = useState(false);
-  const sections = questionnaire(t);
+  const sections = steps(t);
   function move(n: number) {
     go(n);
     fail("");
@@ -100,6 +144,7 @@ export function Report({
   function change(id: string, v: string) {
     set((prev) => {
       const next = { ...prev, [id]: v };
+      if (id === "health9" && v) delete next.needs;
       if (id === "unknown" && v) delete next.time;
       if (id.startsWith("health") && v)
         for (const k of Object.keys(next)) {
@@ -114,12 +159,12 @@ export function Report({
     });
   }
   const name = [a.surname, a.first, a.middle].filter(Boolean).join(" ");
-  const description = summary(a, t);
+  const description = summary(formatChoices(a, t, true), t);
   const place = [a.city, a.place, a.street].filter(Boolean).join(", ");
   const sexOptions = sexes.map((s) => [s, display("sex", s, t)]);
   function saveDraft() {
     try {
-      localStorage.setItem(key, JSON.stringify({ a, step }));
+      localStorage.setItem(key, JSON.stringify({ a, step, version: 4 }));
       exit(true);
     } catch {
       fail(
@@ -136,11 +181,28 @@ export function Report({
     if (step === 0 && saved) {
       const draft = JSON.parse(saved);
       set({ ...draft.a, police: "yes", rules: "yes" });
-      move(draft.step);
+      if (draft.version !== 4) {
+        const legacy: Answers = { ...draft.a, police: "yes", rules: "yes" };
+        legacy.direction = [legacy.direction, legacy.plans]
+          .filter(Boolean)
+          .join(" · ");
+        delete legacy.plans;
+        for (const id of Object.keys(legacy)) {
+          if (!hasChoices(id) || !legacy[id]) continue;
+          if (id === "sex") legacy.pick_sex = legacy.sex === "male" ? "0" : "1";
+          else {
+            legacy["pick_" + id] = "other";
+            legacy["custom_" + id] = legacy[id];
+          }
+          delete legacy[id];
+        }
+        set(legacy);
+        move(1);
+      } else move(draft.step);
       setSaved(null);
       return;
     }
-    if (step === 3 && !age(a)) {
+    if (step === 2 && !age(a)) {
       fail(
         t(
           "Дата исчезновения раньше года рождения. Проверьте обе даты.",
@@ -149,13 +211,13 @@ export function Report({
       );
       return;
     }
-    if (step < 8) {
-      move(editing && !(step === 2 && !age(a)) ? 8 : step + 1);
+    if (step < 6) {
+      move(editing && !(step === 1 && !age(a)) ? 6 : step + 1);
       return;
     }
     wait(true);
     fail("");
-    const { photo = "", ...details } = a;
+    const { photo = "", ...details } = formatChoices(a, t);
     try {
       await send({
         ...blank,
@@ -192,6 +254,8 @@ export function Report({
     required,
     hint,
   }: ReturnType<typeof questionnaire>[number]["fields"][number]) {
+    if (hasChoices(id))
+      return <Choices key={id} id={id} label={label} a={a} t={t} set={set} />;
     if (id === "time" && a.unknown) return null;
     const value = a[id] || "";
     const props = {
@@ -279,7 +343,7 @@ export function Report({
             {...props}
             type={type}
             placeholder={hint || (type === "url" ? "https://…" : "")}
-            maxLength={type === "url" ? 250 : 70}
+            maxLength={type === "url" ? 250 : id === "direction" ? 160 : 70}
             min={
               type === "number"
                 ? id === "year"
@@ -326,10 +390,138 @@ export function Report({
       </label>
     );
   }
+  function fields(ids: string) {
+    return ids
+      .split(" ")
+      .map((id) => field(sections[step - 1].fields.find((f) => f.id === id)!));
+  }
+  function optional(title: string, ids: string) {
+    return (
+      <details
+        className="fold"
+        open={ids.split(" ").some((id) => !!a[id]) || undefined}
+      >
+        <summary>{title}</summary>
+        {fields(ids)}
+      </details>
+    );
+  }
+  const privateNote = (
+    <p className="notice">
+      <LockKeyhole size={16} />{" "}
+      {t(
+        "Эти данные видны вам и координаторам. В ориентировку они не попадут.",
+        "Бул маалыматтар сизге жана координаторлорго гана көрүнөт. Издөө барагына кирбейт.",
+      )}
+    </p>
+  );
+  function pageFields() {
+    switch (step) {
+      case 1:
+        return (
+          <>
+            {fields("surname first middle year sex")}
+            <h3>{t("Заявление в милиции", "Милицияга берилген арыз")}</h3>
+            {fields("report office")}
+            {optional(
+              t("Данные следователя", "Тергөөчүнүн маалыматтары"),
+              "officer officerPhone",
+            )}
+          </>
+        );
+      case 2:
+        return (
+          <>
+            {fields(
+              "date unknown time city district place street direction events",
+            )}
+          </>
+        );
+      case 3:
+        return (
+          <>
+            <small>
+              {t(
+                "Заполните только то, что помните.",
+                "Эсиңизде болгондорду гана толтуруңуз.",
+              )}
+            </small>
+            <div className="sizes">{fields("height weight")}</div>
+            <details className="fold">
+              <summary>
+                {t(
+                  "Телосложение, волосы и глаза",
+                  "Дене түзүлүшү, чачы жана көзү",
+                )}
+              </summary>
+              {fields("build length")}
+              {a.pick_length !== "3" && fields("hair")}
+              {fields("eyes")}
+            </details>
+            {fields("marks")}
+            {["scars", "tattoos", "spots"]
+              .filter((id) => a[id] !== undefined)
+              .map((id) => fields(id))}
+            <h3>{t("Во что был одет человек?", "Кандай кийим кийген?")}</h3>
+            {fields("top")}
+            {optional(
+              t("Брюки, юбка и обувь", "Шым, юбка жана бут кийим"),
+              "bottom shoes",
+            )}
+            {fields("accessories other")}
+          </>
+        );
+      case 4:
+        return (
+          <>
+            <p>
+              {t(
+                "До трёх фото по 10 МБ. Для ориентировки выберите портрет.",
+                "Ар бири 10 МБ чейин үч сүрөт. Издөө барагына портрет тандаңыз.",
+              )}
+            </p>
+            {fields("photo full extra")}
+            {optional(
+              t(
+                "Контакты пропавшего и соцсети",
+                "Жоголгон адамдын байланыштары",
+              ),
+              "missingPhone instagram facebook social",
+            )}
+            <details className="fold">
+              <summary>
+                {t("Здоровье и помощь", "Ден соолук жана жардам")}
+              </summary>
+              {privateNote}
+              {fields(
+                "health0 health1 health2 health3 health4 health5 health6 health7 health8 health9",
+              )}
+              {!a.health9 && fields("needs")}
+            </details>
+          </>
+        );
+      case 5:
+        return (
+          <>
+            {privateNote}
+            {sections[4].fields.map(field)}
+          </>
+        );
+    }
+  }
   const check = (id: string, label: string) =>
     field({ id, label, type: "check", required: true, hint: "" });
   return (
-    <form key={step} className="report" onSubmit={submit} autoComplete="off">
+    <form
+      key={step}
+      className="report"
+      onInvalid={(e) => {
+        const group = (e.target as HTMLElement).closest("details");
+        if (group) group.open = true;
+      }}
+      onSubmit={submit}
+      autoComplete="off"
+    >
       <fieldset disabled={busy}>
         <div className="bar">
           <button
@@ -412,7 +604,7 @@ export function Report({
               </button>
             )}
           </>
-        ) : step === 8 ? (
+        ) : step === 6 ? (
           <>
             <h2>{t("Проверьте заявку", "Арызды текшериңиз")}</h2>
             <p className="notice">
@@ -440,44 +632,30 @@ export function Report({
         ) : (
           <>
             <p className="count">
-              {t("Шаг", "Кадам")} {step} / 7 ·{" "}
+              {t("Шаг", "Кадам")} {step} / 5 ·{" "}
               {t("Тестовая заявка", "Сыноо арызы")}
             </p>
             <progress
               aria-label={t("Прогресс", "Жүрүшү")}
               value={step}
-              max={7}
+              max={5}
             />
             <h2>{sections[step - 1].title}</h2>
-            {step === 5 || step === 7 ? (
-              <p className="notice">
-                <LockKeyhole size={16} />{" "}
-                {t(
-                  "Эти данные видны вам и координаторам. В ориентировку они не попадут.",
-                  "Бул маалыматтар сизге жана координаторлорго гана көрүнөт. Издөө барагына кирбейт.",
-                )}
-              </p>
-            ) : step === 6 ? (
-              <p>
-                {t(
-                  "До трёх фото по 10 МБ. В ориентировку попадёт только портрет.",
-                  "Ар бири 10 МБ чейин үч сүрөт. Баракка портрет гана кошулат.",
-                )}
-              </p>
-            ) : null}
-            <small>{t("* Обязательные поля", "* Милдеттүү талаалар")}</small>
-            {sections[step - 1].fields.map(field)}
+            {step !== 3 && step !== 4 && (
+              <small>{t("* Обязательные поля", "* Милдеттүү талаалар")}</small>
+            )}
+            {pageFields()}
           </>
         )}
         {error && <p role="alert">{error}</p>}
         <button className="cta" type="submit">
           {busy
             ? "…"
-            : step === 8
+            : step === 6
               ? t("Отправить заявку", "Арызды жөнөтүү")
               : saved
                 ? t("Продолжить черновик", "Долбоорду улантуу")
-                : editing || step === 7
+                : editing || step === 5
                   ? t("Проверить заявку", "Арызды текшерүү")
                   : t("Продолжить", "Улантуу")}
           <ArrowRight />

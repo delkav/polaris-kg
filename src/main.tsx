@@ -344,7 +344,7 @@ function App() {
                 {!selected.details && <p>{selected.contact}</p>}
                 {selected.status === "new" && (
                   <textarea
-                    maxLength={1200}
+                    maxLength={2400}
                     aria-label={t(
                       "Описание для ориентировки",
                       "Издөө барагынын сүрөттөмөсү",

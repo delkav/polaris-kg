@@ -211,6 +211,11 @@ export function age(a: Answers) {
 export function summary(a: Answers, t: Translate) {
   return [
     a.height && a.height + " см",
+    a.build,
+    a.pick_length === "3"
+      ? a.length
+      : a.length && t("Длина волос: ", "Чачтын узундугу: ") + a.length,
+    a.eyes && t("Глаза: ", "Көзү: ") + a.eyes,
     a.hair && t("Волосы: ", "Чачы: ") + a.hair,
     a.top,
     a.bottom,
