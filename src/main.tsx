@@ -1,29 +1,31 @@
+import {
+  Quick,
+  PublicCase,
+  Photo,
+  Card,
+  Exports,
+  Team,
+  examples,
+  displayDate,
+} from "./Search";
+import { Plus, X, List, UsersRound, Search } from "lucide-react";
 import { Report, Details } from "./Report";
 import React, { useState, useEffect } from "react";
 import { createRoot } from "react-dom/client";
 import {
-  House,
   MapPin,
   ClipboardList,
   UserRound,
-  ArrowRight,
   Phone,
   ChevronLeft,
   Scan,
   SlidersHorizontal,
 } from "lucide-react";
-import {
-  db,
-  blank,
-  samples,
-  districts,
-  getCases,
-  save,
-  type Case,
-} from "./data";
-import { poster, download } from "./output";
+import { db, blank, districts, getCases, save, type Case } from "./data";
+import { poster } from "./output";
 import { MapView } from "./Map";
 import "./style.css";
+import "./mobile.css";
 function App() {
   const [page, P] = useState("home"),
     [ky, K] = useState(localStorage.lang === "ky"),
@@ -37,9 +39,19 @@ function App() {
     [district, F] = useState(""),
     [filters, H] = useState(false),
     [showPassword, reveal] = useState(false),
+    [radius, setRadius] = useState(1),
+    [initial, seed] = useState<Case>(),
+    [afterLogin, resume] = useState(""),
     [back, A] = useState("home");
   const t = (ru: string, k: string) => (ky ? k : ru);
   const admin = staff;
+  useEffect(() => {
+    const latest = rows.find((r) => r.id === selected.id);
+    if (page === "item" && latest && latest.status !== selected.status) {
+      C(latest);
+      I("");
+    }
+  }, [rows, selected.id, selected.status, page]);
   const statuses: Record<string, string> = {
     new: t("На проверке", "Текшерүүдө"),
     approved: t("Одобрено", "Бекитилди"),
@@ -47,6 +59,7 @@ function App() {
   };
   function go(p: string) {
     reveal(false);
+    resume("");
     P(p);
     M("");
     I("");
@@ -112,52 +125,63 @@ function App() {
     if (db && !uid) {
       C(blank);
       I("");
-      if (page === "item" || page === "form") go("profile");
+      seed(undefined);
+      if (["item", "form", "quick", "sight"].includes(page)) go("profile");
     }
   }, [uid]);
+  const all = React.useMemo(() => examples(t), [ky]);
+  const samples = React.useMemo(
+    () => all.filter((c) => c.status === "approved"),
+    [all],
+  );
+  const current = all.find((c) => c.id === selected.id);
+  const kind = selected.details?.kind;
+  function requireLogin(p: string) {
+    if (db && !uid) {
+      go("profile");
+      resume(p);
+    } else go(p);
+  }
+  async function send(c: Case) {
+    await save(c);
+    R((prev) => [c, ...prev.filter((row) => row.id !== c.id)]);
+    go("cases");
+    M(t("Отправлено на проверку · Демо", "Текшерүүгө жөнөтүлдү · Демо"));
+  }
+  function title(c: Case) {
+    return (
+      (c.details?.kind === "quick"
+        ? t("Быстрая заявка · ", "Тез арыз · ")
+        : c.details?.kind === "sighting"
+          ? t("Встреча · ", "Жолугушуу · ")
+          : c.details?.parent
+            ? t("Дополнение · ", "Кошумча · ")
+            : "") + c.name
+    );
+  }
   const active = samples.filter((r) => !district || district === r.district);
   function open(c: Case) {
     A(page);
     C(c);
-    go("item");
+    go(c.id.startsWith("demo") ? "public" : "item");
   }
-  const photo = (c: Case) =>
-    c.photo?.startsWith("data:image/") ? (
-      <img className="photo" alt="" src={c.photo} />
-    ) : null;
-  const card = (c: Case) => (
-    <button className="card" key={c.id} onClick={() => open(c)}>
-      {photo(c)}
-      <strong>
-        {c.name}
-        {c.age ? ", " + c.age : ""}
-      </strong>
-      <small>
-        {c.district} {t("район", "району")}
-      </small>
-    </button>
-  );
-  const info = (c: Case) => (
-    <>
-      {photo(c)}
-      <h2>
-        {c.name} {c.age}
-      </h2>
-      <p>
-        {c.date} · {c.district} · {c.place}
-      </p>
-      <p>{c.description}</p>
-    </>
-  );
   const home = page === "home",
     map = page === "map";
   return (
-    <div className="app">
-      <header className={home ? "hero" : ""}>
+    <div className={"app" + (png ? " printable" : "")} lang={ky ? "ky" : "ru"}>
+      <header>
         <div className="bar">
           <b>
-            <Scan size={35} /> POLARIS KG
+            <Scan size={27} /> POLARIS KG
           </b>
+          <button
+            className="emergency"
+            aria-label={t("Экстренная помощь 112", "Шашылыш жардам 112")}
+            onClick={() => go("sos")}
+          >
+            <Phone size={16} />
+            112
+          </button>
           <button
             onClick={() => {
               localStorage.lang = ky ? "ru" : "ky";
@@ -167,95 +191,123 @@ function App() {
             {ky ? "KY / ru" : "RU / ky"}
           </button>
         </div>
-        {home && (
-          <>
-            <h1>
-              {ky ? (
-                <>
-                  Жакыныңыз
-                  <br />
-                  жоголдубу?
-                </>
-              ) : (
-                <>
-                  Пропал
-                  <br />
-                  близкий?
-                </>
-              )}
-            </h1>
-            <button
-              className="cta"
-              onClick={() => {
-                go(db && !uid ? "profile" : "form");
-              }}
-            >
-              {t("Сообщить о пропаже", "Арыз берүү")}
-              <ArrowRight />
-            </button>
-            <button className="sos" onClick={() => go("sos")}>
-              <Phone size={19} />
-              {t("Экстренная помощь", "Шашылыш жардам")} 112
-            </button>
-          </>
-        )}
       </header>
       <main>
-        {["item", "sos"].includes(page) && (
+        {msg && <p role="alert">{msg}</p>}
+        {["item", "sos", "public", "quick", "sight", "poster"].includes(
+          page,
+        ) && (
           <button
-            className="link"
-            onClick={() => go(page === "item" ? back : "home")}
+            className="link back"
+            onClick={() =>
+              go(
+                page === "public" || page === "item"
+                  ? back
+                  : page === "sight" || page === "poster"
+                    ? "public"
+                    : "home",
+              )
+            }
           >
-            <ChevronLeft />
+            <ChevronLeft size={18} />
             {t("Назад", "Артка")}
           </button>
         )}
         {(home || map) && (
           <>
+            <button className="cta lead" onClick={() => requireLogin("quick")}>
+              <Plus />
+              {t("Сообщить о пропаже", "Арыз берүү")}
+            </button>
+            <div className="switch">
+              {["home", "map"].map((p, i) => (
+                <button
+                  key={p}
+                  aria-pressed={page === p}
+                  aria-current={
+                    p === page || (p === "home" && map) ? "page" : undefined
+                  }
+                  onClick={() => go(p)}
+                >
+                  {i ? <MapPin size={19} /> : <List size={20} />}
+                  {i ? t("Карта", "Карта") : t("Лента", "Тизме")}
+                </button>
+              ))}
+            </div>
             <div className="bar">
               <h2>
-                {t("Активные поиски", "Издөөдө")} <em>Демо</em>
+                {t("Сейчас ищут", "Издөөдө")} · {active.length}
               </h2>
-              {map ? (
-                district && (
-                  <button className="clearDistrict" onClick={() => F("")}>
-                    {t("Сбросить", "Тазалоо")}
-                  </button>
-                )
-              ) : (
-                <button aria-label="Фильтр" onClick={() => H(!filters)}>
-                  <SlidersHorizontal />
-                </button>
-              )}
+              <em>Демо</em>
+              <button
+                aria-label={
+                  district
+                    ? t("Сбросить район", "Районду тазалоо")
+                    : t("Фильтр", "Чыпка")
+                }
+                onClick={() => {
+                  if (district) F("");
+                  H(!filters);
+                }}
+              >
+                {district ? <X /> : <SlidersHorizontal />}
+              </button>
             </div>
-            {(map || filters || district) && (
+            {(map || district || filters) && (
               <select
-                aria-label="Район"
+                aria-label={t("Район", "Район")}
                 value={district}
                 onChange={(e) => F(e.target.value)}
               >
                 <option value="">{t("Все районы", "Бардык райондор")}</option>
-                {districts.map((x) => (
-                  <option key={x}>{x}</option>
+                {districts.map((d) => (
+                  <option key={d}>{d}</option>
                 ))}
               </select>
             )}
-            <div className="switch">
-              <button className={home ? "on" : ""} onClick={() => go("home")}>
-                {t("Список", "Тизме")}
-              </button>
-              <button className={map ? "on" : ""} onClick={() => go("map")}>
-                {t("На карте", "Картада")}
-              </button>
-            </div>
-            {map ? (
-              <MapView rows={samples} ky={ky} district={district} choose={F} />
-            ) : (
-              <div className="grid">
-                {active.map(card)}
-                {!active.length && t("Нет записей", "Маалымат жок")}
-              </div>
+            {map && (
+              <>
+                {district && active.length > 0 ? (
+                  <label>
+                    {t("Радиус поиска", "Издөө радиусу")} · {radius} км
+                    <input
+                      type="range"
+                      min="0.5"
+                      max="3"
+                      step="0.5"
+                      value={radius}
+                      onChange={(e) => setRadius(+e.target.value)}
+                    />
+                  </label>
+                ) : (
+                  <small>
+                    {t(
+                      "Выбери район с активным поиском для настройки радиуса.",
+                      "Радиус үчүн издөө жүрүп жаткан районду тандаңыз.",
+                    )}
+                  </small>
+                )}
+                <MapView
+                  rows={samples}
+                  ky={ky}
+                  district={district}
+                  choose={F}
+                  radius={active.length ? radius : undefined}
+                />
+              </>
             )}
+            <div className="stack">
+              {active.map((c) => (
+                <Card key={c.id} c={c} t={t} open={open} />
+              ))}
+              {!active.length && t("Нет активных поисков", "Издөө жок")}
+              {!map && (!district || district === all[2].district) && (
+                <>
+                  <h3>{t("Завершённые поиски", "Аяктаган издөөлөр")}</h3>
+                  <Card c={all[2]} t={t} open={open} />
+                </>
+              )}
+            </div>
             <p>
               {t(
                 "Учебный режим · Только вымышленные данные",
@@ -263,6 +315,35 @@ function App() {
               )}
             </p>
           </>
+        )}
+        {page === "public" && current && (
+          <PublicCase
+            c={current}
+            t={t}
+            sight={() => requireLogin("sight")}
+            share={() =>
+              run(async () => {
+                const image = await poster(current);
+                go("poster");
+                I(image);
+              })
+            }
+          />
+        )}
+        {page === "poster" && png && <Exports png={png} t={t} />}
+        {page === "team" && <Team t={t} />}
+        {(page === "quick" || page === "sight") && (!db || uid) && (
+          <Quick
+            key={page + uid}
+            uid={uid}
+            t={t}
+            target={page === "sight" ? current : undefined}
+            send={send}
+            full={(draft) => {
+              seed(draft);
+              go("form");
+            }}
+          />
         )}
         {page === "sos" && (
           <>
@@ -289,22 +370,13 @@ function App() {
               if (saved)
                 M(
                   t(
-                    "Черновик сохранён. Нажмите «Сообщить о пропаже», чтобы продолжить.",
-                    "Долбоор сакталды. Улантуу үчүн «Арыз берүү» баскычын басыңыз.",
+                    "Черновик сохранён. Чтобы продолжить, откройте подробную анкету или исходную быструю заявку в разделе «Заявки».",
+                    "Долбоор сакталды. Улантуу үчүн «Арыздар» бөлүмүнө кириңиз.",
                   ),
                 );
             }}
-            send={async (c) => {
-              await save(c);
-              R((prev) => [c, ...prev.filter((row) => row.id !== c.id)]);
-              go("cases");
-              M(
-                t(
-                  "Тестовая заявка отправлена на проверку.",
-                  "Сыноо арызы текшерүүгө жөнөтүлдү.",
-                ),
-              );
-            }}
+            initial={initial}
+            send={send}
           />
         )}
         {page === "cases" && (
@@ -315,10 +387,19 @@ function App() {
                 : t("Мои заявки", "Менин арыздарым")}
             </h2>
             <p>{db ? "Supabase" : t("На этом устройстве", "Бул түзмөктө")}</p>
+            <button
+              className="cta second"
+              onClick={() => {
+                seed(undefined);
+                requireLogin("form");
+              }}
+            >
+              {t("Подробная анкета", "Толук арыз")}
+            </button>
             {!rows.length && <p>{t("Пока нет заявок", "Арыздар жок")}</p>}
             {rows.map((c) => (
               <button key={c.id} className="row" onClick={() => open(c)}>
-                {c.name} <em>{statuses[c.status]}</em>
+                {title(c)} <em>{statuses[c.status]}</em>
               </button>
             ))}
             <button
@@ -331,8 +412,60 @@ function App() {
         )}
         {page === "item" && (
           <>
-            {info(selected)}
-            {selected.details && (
+            {selected.photo && <Photo c={selected} t={t} />}
+            <h2>
+              {title(selected)} {selected.age && " · ≈ " + selected.age}
+            </h2>
+            <p>
+              {[
+                displayDate(selected.date),
+                selected.details?.time,
+                selected.district,
+                selected.place,
+              ]
+                .filter(Boolean)
+                .join(" · ")}
+            </p>
+            <p>{selected.description}</p>
+            {kind && (
+              <p>
+                {t("Контакт", "Байланыш")} · {selected.contact}
+              </p>
+            )}
+            {kind === "quick" &&
+              selected.status === "new" &&
+              selected.owner === uid &&
+              !rows.some((c) => c.details?.parent === selected.id) && (
+                <button
+                  className="cta"
+                  onClick={() => {
+                    seed(selected);
+                    go("form");
+                  }}
+                >
+                  {t("Дополнить анкету", "Арызды толуктоо")}
+                </button>
+              )}
+            {rows
+              .filter(
+                (c) =>
+                  c.id === selected.details?.parent ||
+                  c.details?.parent === selected.id,
+              )
+              .map((c) => (
+                <button
+                  key={c.id}
+                  className="link"
+                  onClick={() => {
+                    C(c);
+                    I("");
+                    window.scrollTo(0, 0);
+                  }}
+                >
+                  {t("Связано", "Байланыштуу")} · {title(c)}
+                </button>
+              ))}
+            {selected.details && !kind && (
               <Details
                 a={{ ...selected.details, photo: selected.photo }}
                 t={t}
@@ -342,7 +475,7 @@ function App() {
             {admin && selected.contact && (
               <>
                 {!selected.details && <p>{selected.contact}</p>}
-                {selected.status === "new" && (
+                {selected.status === "new" && !kind && (
                   <textarea
                     maxLength={2400}
                     aria-label={t(
@@ -363,7 +496,9 @@ function App() {
                         const c = {
                           ...selected,
                           status:
-                            selected.status === "new" ? "approved" : "closed",
+                            selected.status === "new" && !kind
+                              ? "approved"
+                              : "closed",
                         };
                         await save(c, true);
                         C(c);
@@ -372,9 +507,11 @@ function App() {
                       })
                     }
                   >
-                    {selected.status === "new"
-                      ? t("Одобрить", "Бекитүү")
-                      : t("Завершить поиск", "Издөөнү аяктоо")}
+                    {kind
+                      ? t("Завершить обработку", "Иштетүүнү аяктоо")
+                      : selected.status === "new"
+                        ? t("Одобрить", "Бекитүү")
+                        : t("Завершить поиск", "Издөөнү аяктоо")}
                   </button>
                 )}
               </>
@@ -387,17 +524,7 @@ function App() {
                 {t("Создать ориентировку", "Издөө барагын түзүү")}
               </button>
             )}
-            {png && (
-              <>
-                <img src={png} width="100%" />
-                <button
-                  className="cta"
-                  onClick={() => run(() => download(png))}
-                >
-                  {t("Сохранить PNG", "PNG сактоо")}
-                </button>
-              </>
-            )}
+            {png && <Exports png={png} t={t} />}
           </>
         )}
         {page === "profile" && (
@@ -474,7 +601,7 @@ function App() {
                           );
                         throw error;
                       }
-                      go("home");
+                      go(afterLogin || "home");
                     });
                   }}
                 >
@@ -517,27 +644,31 @@ function App() {
             )}
           </>
         )}
-        {msg && <p role="alert">{msg}</p>}
       </main>
-      <nav>
-        {[House, MapPin, ClipboardList, UserRound].map((Icon, i) => {
-          const p = ["home", "map", "cases", "profile"][i];
-          return (
-            <button
-              key={i}
-              className={p === page ? "active" : ""}
-              onClick={() => go(p)}
-            >
-              <Icon size={21} />
-              {
-                (ky
-                  ? ["Башкы", "Карта", "Арыздар", "Профиль"]
-                  : ["Главная", "Карта", "Заявки", "Профиль"])[i]
-              }
-            </button>
-          );
-        })}
-      </nav>
+      {!(page === "public" && current?.status === "approved") && (
+        <nav>
+          {[Search, ClipboardList, UsersRound, UserRound].map((Icon, i) => {
+            const p = ["home", "cases", "team", "profile"][i];
+            return (
+              <button
+                key={p}
+                className={p === page || (p === "home" && map) ? "active" : ""}
+                aria-current={
+                  p === page || (p === "home" && map) ? "page" : undefined
+                }
+                onClick={() => go(p)}
+              >
+                <Icon size={22} />
+                {
+                  (ky
+                    ? ["Издөө", "Арыздар", "Ыктыярчы", "Профиль"]
+                    : ["Поиск", "Заявки", "Волонтёры", "Профиль"])[i]
+                }
+              </button>
+            );
+          })}
+        </nav>
+      )}
     </div>
   );
 }

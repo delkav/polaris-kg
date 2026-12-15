@@ -119,18 +119,31 @@ function today() {
 }
 export function Report({
   uid,
+  initial,
   t,
   exit,
   send,
 }: {
   uid: string;
+  initial?: Case;
   t: Translate;
   exit: (saved: boolean) => void;
   send: (c: Case) => Promise<void>;
 }) {
-  const key = "polaris:draft:" + (uid || "demo");
+  const key = "polaris:draft:" + (uid || "demo") + (initial?.id || "");
   const [saved, setSaved] = useState(() => localStorage.getItem(key));
-  const [a, set] = useState<Answers>({ city: "Бишкек" });
+  const [a, set] = useState<Answers>({
+    city: "Бишкек",
+    ...(initial
+      ? {
+          first: initial.name,
+          place: initial.place,
+          contact: initial.contact,
+          photo: initial.photo,
+          parent: initial.id,
+        }
+      : {}),
+  });
   const [step, go] = useState(0),
     [busy, wait] = useState(false),
     [error, fail] = useState(""),

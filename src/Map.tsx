@@ -5,12 +5,13 @@ import { districts, type Case } from "./data";
 import boundaries from "./districts.json";
 type Props = {
   rows: Case[];
+  radius?: number;
   ky: boolean;
   district: string;
   choose: (name: string) => void;
 };
 const colors = ["#365575", "#4a7468", "#815e83", "#937034"];
-export function MapView({ rows, ky, district, choose }: Props) {
+export function MapView({ rows, ky, district, choose, radius }: Props) {
   const ref = useRef<HTMLDivElement>(null);
   const instance = useRef<L.Map | null>(null);
   useEffect(() => {
@@ -72,16 +73,32 @@ export function MapView({ rows, ky, district, choose }: Props) {
         .on("click", () => choose(name))
         .addTo(group);
     });
-    map.fitBounds(target, {
-      paddingTopLeft: [20, 20],
-      paddingBottomRight: [20, 29],
-      maxZoom: 14,
-      animate: false,
-    });
+    const point =
+      district === "Октябрьский"
+        ? [42.837, 74.606]
+        : district === "Ленинский"
+          ? [42.875, 74.569]
+          : null;
+    if (point && radius) {
+      const circle = L.circle([point[0], point[1]], {
+        radius: radius * 1000,
+        color: "#b52d21",
+        weight: 2,
+        dashArray: "6 5",
+        interactive: false,
+      }).addTo(group);
+      map.fitBounds(circle.getBounds(), { padding: [20, 20], animate: false });
+    } else
+      map.fitBounds(target, {
+        paddingTopLeft: [20, 20],
+        paddingBottomRight: [20, 29],
+        maxZoom: 14,
+        animate: false,
+      });
     return () => {
       group.remove();
     };
-  }, [district, choose, rows]);
+  }, [district, choose, rows, radius]);
   return (
     <>
       <div className="districtMap" ref={ref} />
