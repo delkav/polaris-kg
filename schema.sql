@@ -7,7 +7,7 @@ create policy staff_self on public.polaris_staff for select to authenticated usi
 create table public.polaris_cases (
  id uuid primary key, owner uuid not null default auth.uid() references auth.users on delete cascade,
  created_at timestamptz default now(), name text not null, age text, district text not null,
- date text not null, place text, description text, contact text, photo text check(length(photo)<1200000),
+ date text not null, details jsonb, place text, description text, contact text, photo text check(length(photo)<1200000),
  status text default 'new' check(status in ('new','approved','closed'))
 );
 alter table public.polaris_cases enable row level security;

@@ -1,0 +1,117 @@
+.report fieldset {
+  min-width: 0;
+  border: none;
+  padding: 0;
+  margin: 0;
+}
+.report .bar button,
+.details button,
+.upload button {
+  font-size: 14px;
+  color: #923e30;
+  min-height: 40px;
+}
+.report .bar .link {
+  margin: 0;
+  color: #344962;
+  gap: 3px;
+}
+.report .count {
+  font-size: 14px;
+  margin-bottom: 5px;
+}
+.report progress {
+  height: 9px;
+  display: block;
+  accent-color: #994735;
+  margin-bottom: 20px;
+}
+.report label {
+  margin: 18px 0;
+  font-size: 15px;
+  line-height: 1.4;
+}
+.report input,
+.report textarea,
+.report select {
+  font-size: 16px;
+  min-width: 0;
+  scroll-margin-bottom: 110px;
+}
+.report small,
+.details small {
+  color: #536477;
+  font-size: 14px;
+  font-weight: 400;
+}
+.report .tick {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  font-weight: 400;
+  margin: 0;
+  padding: 13px 0;
+  border-bottom: 1px solid #e4e8ec;
+}
+.tick input {
+  width: 20px;
+  height: 20px;
+  flex: none;
+  accent-color: #963e2c;
+  margin: 0;
+}
+.notice,
+.details section,
+.upload {
+  padding: 15px;
+  border-radius: 12px;
+  background: #f2f5f8;
+  line-height: 1.5;
+  margin: 12px 0;
+  overflow-wrap: anywhere;
+}
+.report .notice {
+  border-left: 3px solid #a34b3c;
+  background: #faf0ec;
+  color: #69332b;
+}
+.details dl {
+  margin: 0;
+}
+.details dl div {
+  margin-top: 9px;
+}
+.details dt {
+  font-size: 13px;
+  color: #506277;
+}
+.details dd {
+  margin: 0;
+  white-space: pre-wrap;
+}
+.details img,
+.upload img {
+  width: 100%;
+  max-height: 260px;
+  object-fit: contain;
+}
+.report .upload label {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  cursor: pointer;
+  margin: 0;
+  padding: 6px 0;
+}
+.upload input[type="file"] {
+  position: absolute;
+  inset: 0;
+  opacity: 0;
+  cursor: pointer;
+  margin: 0;
+  height: 100%;
+}
+.upload label:focus-within {
+  outline: 2px solid #142337;
+}

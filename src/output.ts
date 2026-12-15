@@ -5,10 +5,38 @@ import type { Case } from "./data";
 export async function poster(c: Case) {
   const el = document.createElement("canvas");
   el.width = 900;
-  el.height = 1200;
+  const wrap = (text: string, width: number) => {
+    const result: string[] = [];
+    for (const paragraph of text.split(/\n/)) {
+      let row = "";
+      for (const word of paragraph.split(/\s+/)) {
+        if (!word) continue;
+        if (row && row.length + word.length + 1 > width) {
+          result.push(row);
+          row = "";
+        }
+        const pieces = word.match(new RegExp(".{1," + width + "}", "gu")) || [];
+        for (const piece of pieces) {
+          if (row && row.length + piece.length + 1 > width) {
+            result.push(row);
+            row = "";
+          }
+          row += (row ? " " : "") + piece;
+        }
+      }
+      if (row) result.push(row);
+    }
+    return result;
+  };
+  const names = wrap(
+    c.name + (c.age ? " • " + (c.details ? "≈ " : "") + c.age : ""),
+    28,
+  );
+  const rows = [...wrap(c.place || "", 40), ...wrap(c.description || "", 40)];
+  el.height = Math.max(1200, 900 + names.length * 60 + rows.length * 44 + 100);
   const g = el.getContext("2d")!;
   g.fillStyle = "white";
-  g.fillRect(0, 0, 900, 1200);
+  g.fillRect(0, 0, 900, el.height);
   g.fillStyle = "#142337";
   g.fillRect(0, 0, 900, 135);
   g.textAlign = "center";
@@ -19,7 +47,7 @@ export async function poster(c: Case) {
   }
   line("POLARIS KG    /    ДЕМО", 84, 54, "white");
   line("УЧЕБНАЯ ОРИЕНТИРОВКА", 210, 48);
-  if (c.photo.startsWith("data:image/")) {
+  if (c.photo?.startsWith("data:image/")) {
     const img = new Image();
     img.src = c.photo;
     await img.decode();
@@ -30,19 +58,27 @@ export async function poster(c: Case) {
   } else {
     line(c.name.slice(0, 1).toUpperCase(), 540, 185, "#526173");
   }
-  line(c.name + (c.age ? " • " + c.age : ""), 775, 58);
-  line(c.district + " район   " + c.date, 847, 38);
-  line(c.place, 902, 32);
-  const rows = c.description.match(/.{1,40}(?:\s|$)|.{1,40}/gu) || [];
-  if (rows.length > 4) throw Error("Сократите описание для макета");
-  rows.forEach((s, i) => line(s, 955 + 43 * i, 33));
+  let y = 775;
+  for (const name of names) {
+    line(name, y, 48);
+    y += 60;
+  }
+  line(
+    [c.district, c.date, c.details?.time].filter(Boolean).join(" · "),
+    y,
+    37,
+  );
+  for (const row of rows) {
+    y += 44;
+    line(row, y, 32);
+  }
   g.save();
   g.translate(450, 510);
   g.rotate(-0.36);
   g.translate(-450, -510);
   line("ДЕМО • POLARIS KG", 550, 75, "rgba(185,55,36,.64)");
   g.restore();
-  line("ТЕСТОВЫЕ ДАННЫЕ • НЕ РАСПРОСТРАНЯТЬ", 1170, 34, "#a13f32");
+  line("ТЕСТОВЫЕ ДАННЫЕ • НЕ РАСПРОСТРАНЯТЬ", el.height - 30, 34, "#a13f32");
   return el.toDataURL();
 }
 export async function download(data: string) {

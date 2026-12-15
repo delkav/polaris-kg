@@ -1,3 +1,4 @@
+import { Report, Details } from "./Report";
 import React, { useState, useEffect } from "react";
 import { createRoot } from "react-dom/client";
 import {
@@ -9,7 +10,6 @@ import {
   Phone,
   ChevronLeft,
   Scan,
-  ImagePlus,
   SlidersHorizontal,
 } from "lucide-react";
 import {
@@ -17,7 +17,6 @@ import {
   blank,
   samples,
   districts,
-  resize,
   getCases,
   save,
   type Case,
@@ -33,9 +32,7 @@ function App() {
     [staff, S] = useState(false),
     [msg, M] = useState(""),
     [busy, B] = useState(false),
-    [draft, D] = useState(blank),
-    [step, T] = useState(0),
-    [selected, C] = useState(blank),
+    [selected, C] = useState<Case>(blank),
     [png, I] = useState(""),
     [district, F] = useState(""),
     [filters, H] = useState(false),
@@ -111,6 +108,13 @@ function App() {
       };
     }
   }, [uid]);
+  useEffect(() => {
+    if (db && !uid) {
+      C(blank);
+      I("");
+      if (page === "item" || page === "form") go("profile");
+    }
+  }, [uid]);
   const active = samples.filter((r) => !district || district === r.district);
   function open(c: Case) {
     A(page);
@@ -118,7 +122,7 @@ function App() {
     go("item");
   }
   const photo = (c: Case) =>
-    c.photo.startsWith("data:image/") ? (
+    c.photo?.startsWith("data:image/") ? (
       <img className="photo" alt="" src={c.photo} />
     ) : null;
   const card = (c: Case) => (
@@ -133,29 +137,6 @@ function App() {
       </small>
     </button>
   );
-  const field = (key: keyof Case, label: string, type = "text", max = 70) => (
-    <label>
-      {label}
-      <input
-        required
-        type={type}
-        maxLength={max}
-        min={type === "number" ? 1 : undefined}
-        max={type === "number" ? 120 : undefined}
-        value={draft[key]}
-        onChange={(e) => D({ ...draft, [key]: e.target.value })}
-      />
-    </label>
-  );
-  const steps = [
-    t("Перед подачей", "Арыз берерден мурун"),
-    t("Кого ищем?", "Кимди издейбиз?"),
-    t("Где и когда?", "Кайда жана качан?"),
-    t("Одежда и приметы", "Кийими жана белгилери"),
-    t("Фотография", "Сүрөт"),
-    t("Контакт заявителя", "Байланыш"),
-    t("Проверьте заявку", "Арызды текшериңиз"),
-  ];
   const info = (c: Case) => (
     <>
       {photo(c)}
@@ -206,7 +187,6 @@ function App() {
             <button
               className="cta"
               onClick={() => {
-                T(0);
                 go(db && !uid ? "profile" : "form");
               }}
             >
@@ -221,7 +201,7 @@ function App() {
         )}
       </header>
       <main>
-        {["form", "item", "sos"].includes(page) && (
+        {["item", "sos"].includes(page) && (
           <button
             className="link"
             onClick={() => go(page === "item" ? back : "home")}
@@ -299,135 +279,33 @@ function App() {
             </a>
           </>
         )}
-        {page === "form" && (
-          <form
-            key={step}
-            onSubmit={(e) => {
-              e.preventDefault();
-              if (step < 6) {
-                T(step + 1);
-                window.scrollTo(0, 0);
-                return;
-              }
-              run(async () => {
-                await save({ ...draft, id: crypto.randomUUID(), owner: uid });
-                R(await getCases());
-                D(blank);
-                T(0);
-                go("cases");
-              });
+        {page === "form" && (!db || uid) && (
+          <Report
+            key={uid}
+            uid={uid}
+            t={t}
+            exit={(saved) => {
+              go("home");
+              if (saved)
+                M(
+                  t(
+                    "Черновик сохранён. Нажмите «Сообщить о пропаже», чтобы продолжить.",
+                    "Долбоор сакталды. Улантуу үчүн «Арыз берүү» баскычын басыңыз.",
+                  ),
+                );
             }}
-          >
-            <p>
-              {step + 1} / 7 · {t("Тестовая заявка", "Сыноо арызы")}
-            </p>
-            <progress value={step + 1} max="7" />
-            <h2>{steps[step]}</h2>
-            {step === 0 && (
-              <>
-                <p>
-                  {t(
-                    "Заявка волонтёрам не заменяет обращения в милицию. Это учебная версия. Используйте только вымышленные сведения и тестовое фото.",
-                    "Ыктыярчыларга арыз милицияга кайрылууну алмаштырбайт. Сыноо үчүн гана.",
-                  )}
-                </p>
-                <label>
-                  <input type="checkbox" required />{" "}
-                  {t(
-                    "В тестовом сценарии заявление в милиции зарегистрировано",
-                    "Сценарий боюнча арыз милицияда катталган",
-                  )}
-                </label>
-              </>
-            )}
-            {step === 1 && (
-              <>
-                {field("name", t("Имя", "Аты"))}
-                {field("age", t("Возраст", "Жашы"), "number")}
-              </>
-            )}
-            {step === 2 && (
-              <>
-                {field("date", t("Дата", "Күнү"), "date")}
-                <label>
-                  {t("Район", "Район")}
-                  <select
-                    value={draft.district}
-                    onChange={(e) => D({ ...draft, district: e.target.value })}
-                  >
-                    {districts.map((x) => (
-                      <option key={x}>{x}</option>
-                    ))}
-                  </select>
-                </label>
-                {field("place", t("Ориентир", "Белги"))}
-              </>
-            )}
-            {step === 3 && (
-              <textarea
-                required
-                maxLength={140}
-                value={draft.description}
-                onChange={(e) => D({ ...draft, description: e.target.value })}
-              />
-            )}
-            {step === 4 && (
-              <>
-                <p>{t("Фото можно пропустить", "Сүрөт милдеттүү эмес")}</p>
-                <label>
-                  <ImagePlus /> {t("Загрузить тестовое фото", "Сүрөт жүктөө")}
-                  <input
-                    type="file"
-                    accept="image/jpeg,image/png,image/webp"
-                    onChange={(e) => {
-                      const f = e.target.files?.[0];
-                      if (f)
-                        run(async () =>
-                          D({ ...draft, photo: await resize(f) }),
-                        );
-                    }}
-                  />
-                </label>
-                {draft.photo && (
-                  <>
-                    {photo(draft)}
-                    <button
-                      type="button"
-                      className="link"
-                      onClick={() => D({ ...draft, photo: "" })}
-                    >
-                      {t("Убрать фото", "Сүрөттү алып салуу")}
-                    </button>
-                  </>
-                )}
-              </>
-            )}
-            {step === 5 &&
-              field(
-                "contact",
+            send={async (c) => {
+              await save(c);
+              R((prev) => [c, ...prev.filter((row) => row.id !== c.id)]);
+              go("cases");
+              M(
                 t(
-                  "Тестовый контакт · только координатору",
-                  "Байланыш · координатор үчүн гана",
+                  "Тестовая заявка отправлена на проверку.",
+                  "Сыноо арызы текшерүүгө жөнөтүлдү.",
                 ),
-              )}
-            {step === 6 && info(draft)}
-            <button className="cta" disabled={busy}>
-              {step === 6
-                ? t("Отправить", "Жөнөтүү")
-                : t("Продолжить", "Улантуу")}
-              <ArrowRight />
-            </button>
-            {step > 0 && (
-              <button
-                type="button"
-                className="link"
-                disabled={busy}
-                onClick={() => T(step - 1)}
-              >
-                {t("На шаг назад", "Мурунку кадам")}
-              </button>
-            )}
-          </form>
+              );
+            }}
+          />
         )}
         {page === "cases" && (
           <>
@@ -454,13 +332,23 @@ function App() {
         {page === "item" && (
           <>
             {info(selected)}
+            {selected.details && (
+              <Details
+                a={{ ...selected.details, photo: selected.photo }}
+                t={t}
+              />
+            )}
             <p>{statuses[selected.status]}</p>
             {admin && selected.contact && (
               <>
-                <p>{selected.contact}</p>
+                {!selected.details && <p>{selected.contact}</p>}
                 {selected.status === "new" && (
                   <textarea
-                    maxLength={140}
+                    maxLength={1200}
+                    aria-label={t(
+                      "Описание для ориентировки",
+                      "Издөө барагынын сүрөттөмөсү",
+                    )}
                     value={selected.description}
                     onChange={(e) =>
                       C({ ...selected, description: e.target.value })
@@ -548,7 +436,6 @@ function App() {
                     run(async () => {
                       const { error } = await db!.auth.signOut();
                       if (error) throw error;
-                      D(blank);
                       C(blank);
                       go("home");
                     })

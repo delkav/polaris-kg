@@ -21,7 +21,7 @@ export const blank = {
   id: "",
   owner: "",
 };
-export type Case = typeof blank;
+export type Case = typeof blank & { details?: Record<string, string> | null };
 export const samples = ["Айдана", "Бакыт"].map((name, i) => ({
   ...blank,
   id: "demo" + i,
