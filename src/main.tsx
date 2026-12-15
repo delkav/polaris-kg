@@ -39,8 +39,7 @@ function App() {
     [png, I] = useState(""),
     [district, F] = useState(""),
     [filters, H] = useState(false),
-    [email, E] = useState(""),
-    [pw, W] = useState(""),
+    [showPassword, reveal] = useState(false),
     [back, A] = useState("home");
   const t = (ru: string, k: string) => (ky ? k : ru);
   const admin = staff;
@@ -50,6 +49,7 @@ function App() {
     closed: t("Завершено", "Жабылды"),
   };
   function go(p: string) {
+    reveal(false);
     P(p);
     M("");
     I("");
@@ -71,7 +71,7 @@ function App() {
     if (!db) return;
     const { data } = db.auth.onAuthStateChange((_, session) => {
       U(session?.user.id || "");
-      W("");
+      reveal(false);
     });
     return () => data.subscription.unsubscribe();
   }, []);
@@ -565,32 +565,67 @@ function App() {
                     "Арыз берүү үчүн кириңиз",
                   )}
                 </p>
-                <input
-                  placeholder="Email"
-                  value={email}
-                  onChange={(e) => E(e.target.value)}
-                />
-                <input
-                  type="password"
-                  placeholder={t("Пароль", "Сырсөз")}
-                  value={pw}
-                  onChange={(e) => W(e.target.value)}
-                />
-                <button
-                  className="cta"
-                  onClick={() =>
+                <form
+                  onSubmit={(event) => {
+                    event.preventDefault();
+                    const fields = new FormData(event.currentTarget);
+                    const email = String(fields.get("email") || "").trim();
+                    const password = String(fields.get("password") || "");
                     run(async () => {
                       const { error } = await db!.auth.signInWithPassword({
                         email,
-                        password: pw,
+                        password,
                       });
-                      if (error) throw error;
+                      if (error) {
+                        reveal(false);
+                        if (error.code === "invalid_credentials")
+                          throw Error(
+                            t(
+                              "Проверьте почту и пароль. Если браузер заполнил их сам, проверьте выбранный аккаунт.",
+                              "Почтаны жана сырсөздү текшериңиз.",
+                            ),
+                          );
+                        throw error;
+                      }
                       go("home");
-                    })
-                  }
+                    });
+                  }}
                 >
-                  {t("Войти", "Кирүү")}
-                </button>
+                  <label>
+                    Email
+                    <input
+                      type="email"
+                      name="email"
+                      placeholder="Email"
+                      autoComplete="username"
+                      required
+                      autoCapitalize="none"
+                      spellCheck={false}
+                    />
+                  </label>
+                  <label>
+                    {t("Пароль", "Сырсөз")}
+                    <input
+                      type={showPassword ? "text" : "password"}
+                      name="password"
+                      autoComplete="current-password"
+                      required
+                      autoCapitalize="none"
+                      spellCheck={false}
+                    />
+                  </label>
+                  <label>
+                    <input
+                      type="checkbox"
+                      checked={showPassword}
+                      onChange={(e) => reveal(e.target.checked)}
+                    />{" "}
+                    {t("Показать пароль", "Сырсөздү көрсөтүү")}
+                  </label>
+                  <button type="submit" disabled={busy} className="cta">
+                    {busy ? "…" : t("Войти", "Кирүү")}
+                  </button>
+                </form>
               </>
             )}
           </>
