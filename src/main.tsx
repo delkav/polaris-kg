@@ -52,12 +52,15 @@ import "./mobile.css";
 import { Auth, Splash } from "./Auth";
 import { Brand } from "./Brand";
 import "./polaris.css";
+import { Profile, usePersonal } from "./Profile";
+import type { User } from "@supabase/supabase-js";
 function App() {
   const [desk, setDesk] = useState(false),
     [page, P] = useState("home"),
     [ky, K] = useState(localStorage.lang === "ky"),
     [rows, R] = useState<Case[]>([]),
     [uid, U] = useState(""),
+    [user, setUser] = useState<User | null>(null),
     [staff, S] = useState(false),
     [msg, M] = useState(""),
     [busy, B] = useState(false),
@@ -80,6 +83,7 @@ function App() {
   const t = (ru: string, k: string) => (ky ? k : ru);
   const admin = staff;
   const net = useNetwork();
+  const account = usePersonal(user, net.online);
   const [refreshId, bump] = useState(0);
   const queue = useOutbox(uid, net.online, t, () => bump((n) => n + 1));
   const [syncError, syncFail] = useState(false);
@@ -176,6 +180,7 @@ function App() {
       }
       if (session && event === "INITIAL_SESSION") setIntro(false);
       if (!session && event === "SIGNED_OUT") setRecover(false);
+      setUser(session?.user || null);
       U(session?.user.id || "");
     });
     return () => data.subscription.unsubscribe();
@@ -828,6 +833,7 @@ function App() {
         {(page === "form" || (correcting && !quickCorrection)) &&
           (!db || uid) && (
             <Report
+              personal={account.ready && !correcting ? account.data : undefined}
               key={uid}
               uid={uid}
               t={t}
@@ -1085,9 +1091,9 @@ function App() {
         )}
         {page === "profile" && (
           <>
-            <h2>{t("Профиль", "Профиль")}</h2>
             {!db ? (
               <>
+                <h2>{t("Профиль", "Профиль")}</h2>
                 <p>
                   {t(
                     "Локальное демо · без синхронизации",
@@ -1111,32 +1117,33 @@ function App() {
                 </button>
               </>
             ) : (
-              <>
-                <p>
-                  {staff
-                    ? t("Координатор", "Координатор")
-                    : t("Заявитель", "Арыз ээси")}
-                </p>
-                <small className="localhint">
-                  {t(
-                    "На этом устройстве остаются черновики и очередь. После выхода отправка продолжится при следующем входе в этот аккаунт.",
-                    "Долбоорлор жана кезек бул түзмөктө калат. Кайра киргенде жөнөтүү уланат.",
-                  )}
-                </small>
-                <button
-                  className="cta"
-                  onClick={() =>
-                    run(async () => {
-                      const { error } = await db!.auth.signOut();
-                      if (error) throw error;
-                      C(blank);
-                      go("home");
-                    })
-                  }
-                >
-                  {t("Выйти", "Чыгуу")}
-                </button>
-              </>
+              user &&
+              user.id === uid && (
+                <Profile
+                  key={uid}
+                  user={user}
+                  online={net.online}
+                  staff={staff}
+                  t={t}
+                  language={language}
+                  account={account}
+                  rows={rows}
+                  pending={queue.sending || queue.items.length > 0}
+                  stale={syncError || !net.online}
+                  statuses={statuses}
+                  open={open}
+                  refresh={() => bump((n) => n + 1)}
+                  leave={(deleted) => {
+                    C(blank);
+                    U("");
+                    setUser(null);
+                    R([]);
+                    S(false);
+                    go("home");
+                    if (deleted) M(t("Аккаунт удалён", "Аккаунт өчүрүлдү"));
+                  }}
+                />
+              )
             )}
           </>
         )}

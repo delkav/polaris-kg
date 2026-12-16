@@ -769,7 +769,7 @@ function App({
                 }
               </p>
             </div>
-            <span className="demo">ДЕМО · V0.9.1</span>
+            <span className="demo">ДЕМО · V0.9.2</span>
           </div>
           {section === 0 && (
             <div className="stats">

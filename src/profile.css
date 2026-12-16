@@ -1,0 +1,299 @@
+.pf {
+  padding: 4px 0 10px;
+  overflow-wrap: anywhere;
+}
+.pf h2 {
+  font-size: 27px;
+  letter-spacing: -0.85px;
+  margin: 2px 0 20px;
+}
+.pf > h3 {
+  font-size: 17px;
+  letter-spacing: -0.3px;
+  margin: 24px 0 10px;
+}
+.pfCard,
+.pfGroup,
+.pfRecord {
+  border: 1px solid #dce3ea;
+  background: #fff;
+  border-radius: 17px;
+  box-shadow: 0 3px 9px #0b192c04;
+}
+.pfCard {
+  padding: 18px;
+}
+.pfIdentity,
+.pfContacts > div,
+.pfGroup button,
+.pfDanger,
+.pfOk,
+.pfBack,
+.pfPicture label,
+.pf .pfConfirm {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+.pfIdentity h3 {
+  font-size: 20px;
+  line-height: 1.23;
+  letter-spacing: -0.6px;
+  margin: 0 0 6px;
+}
+.pfIdentity > div:nth-child(2) {
+  min-width: 0;
+}
+.pfIdentity > div:nth-child(2) span {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--soft);
+  background: #ecf1f5;
+  padding: 4px 10px;
+  border-radius: 16px;
+}
+.pfIdentity button {
+  margin-left: auto;
+  display: grid;
+  place-items: center;
+  border-radius: 14px;
+  background: var(--arctic);
+  color: var(--soft);
+}
+.pfAvatar {
+  width: 70px;
+  aspect-ratio: 1;
+  flex: none;
+  border-radius: 50%;
+  background: var(--ink);
+  color: white;
+  font-size: 24px;
+  letter-spacing: 0.4px;
+  font-weight: 700;
+  display: grid;
+  place-items: center;
+  overflow: hidden;
+}
+.pfAvatar img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.pfContacts {
+  margin-top: 17px;
+  border-top: 1px solid #e1e7ed;
+  display: grid;
+  gap: 10px;
+  padding-top: 14px;
+  font-size: 15px;
+  color: var(--soft);
+}
+.pf svg {
+  flex: none;
+}
+.pfContacts svg {
+  width: 18px;
+  height: 18px;
+}
+.pfGroup {
+  padding: 0 15px;
+}
+.pfGroup button {
+  min-height: 59px;
+  width: 100%;
+  font-size: 15px;
+  font-weight: 600;
+  gap: 10px;
+  line-height: 1.35;
+}
+.pfGroup button + button {
+  border-top: 1px solid #e8edf1;
+  border-radius: 0;
+}
+.pfGroup button span {
+  margin-left: auto;
+  color: var(--soft);
+  font-size: 14px;
+  font-weight: 500;
+}
+.pfGroup svg,
+.pfBack svg {
+  color: var(--soft);
+  width: 21px;
+}
+.pfGroup button svg:last-child,
+.pfRecord svg {
+  color: #687b90;
+  width: 18px;
+}
+.pfGroup button svg:first-child + svg {
+  margin-left: auto;
+}
+.pfDanger {
+  color: var(--red);
+  font-size: 14px;
+  font-weight: 600;
+  margin: 10px auto 0;
+}
+.pfBack {
+  color: var(--soft);
+  font-size: 15px;
+  gap: 5px;
+  margin-bottom: 9px;
+}
+.pf fieldset {
+  padding: 0;
+  border: none;
+  min-width: 0;
+  margin: 0;
+}
+.pf label {
+  font-size: 14px;
+  font-weight: 600;
+  margin: 16px 0;
+  display: block;
+}
+.pf label input:not([type="checkbox"]) {
+  font-size: 16px;
+  min-height: 51px;
+  margin: 6px 0;
+  border-radius: 11px;
+}
+.pfPicture {
+  text-align: center;
+  margin: 0 0 16px;
+}
+.pfPicture .pfAvatar {
+  margin: auto;
+  width: 94px;
+  font-size: 30px;
+}
+.pfPicture label {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  margin: 10px 0 0;
+  padding: 0 14px;
+  min-height: 48px;
+  border: 1px solid var(--silver);
+  border-radius: 12px;
+  cursor: pointer;
+  background: white;
+}
+.pfPicture label:focus-within {
+  outline: 3px solid #0065ce;
+}
+.pfPicture label input[type="file"] {
+  position: absolute;
+  inset: 0;
+  opacity: 0;
+  width: 100%;
+  height: 100%;
+  min-height: 0;
+  cursor: pointer;
+  margin: 0;
+}
+.pfPicture button {
+  font-size: 14px;
+  text-align: center;
+  color: var(--red);
+  padding: 0 10px;
+}
+.pfInfo,
+.pfError,
+.pfOk {
+  padding: 13px;
+  border-radius: 12px;
+  margin: 14px 0;
+  font-size: 14px;
+  line-height: 1.5;
+}
+.pf .pfInfo {
+  background: #e9eff4;
+  color: var(--soft);
+}
+.pfInfo svg {
+  vertical-align: middle;
+  margin-right: 6px;
+}
+.pf .pfError {
+  background: #f6e6e9;
+  color: #78172a;
+}
+.pfError button {
+  display: block;
+}
+.pfOk {
+  background: #e1f4ec;
+  color: #16614d;
+}
+.pf .pfConfirm {
+  align-items: flex-start;
+  display: flex;
+  font-weight: 500;
+}
+.pfConfirm input {
+  margin: 0;
+  flex: none;
+}
+.pf .cta.remove {
+  background: var(--red);
+}
+.pfCancel {
+  display: block;
+  text-align: center;
+  width: 100%;
+  color: var(--soft);
+}
+.pfRecord {
+  position: relative;
+  display: grid;
+  gap: 5px;
+  width: 100%;
+  padding: 16px 40px 16px 16px;
+  margin-bottom: 10px;
+}
+.pfRecord small {
+  margin: 0;
+  font-weight: 400;
+}
+.pfRecord svg {
+  position: absolute;
+  right: 13px;
+  top: calc(50% - 12px);
+}
+.pfRecord em {
+  justify-self: start;
+  font-size: 13px;
+  color: var(--soft);
+  border-radius: 10px;
+  padding: 4px 9px;
+  margin: 4px 0 0;
+}
+.pfRecord em[data-status="clarify"] {
+  color: var(--red);
+  background: #f6e6e9;
+}
+@media (max-width: 370px) {
+  .pfCard {
+    padding: 13px;
+  }
+  .pfIdentity {
+    gap: 8px;
+  }
+  .pfAvatar {
+    width: 55px;
+    font-size: 19px;
+  }
+  .pfIdentity h3 {
+    font-size: 17px;
+  }
+  .pfGroup {
+    padding: 0 11px;
+  }
+  .pfGroup button {
+    font-size: 14px;
+    gap: 7px;
+  }
+}

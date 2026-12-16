@@ -118,6 +118,7 @@ function today() {
     .slice(0, 10);
 }
 export function Report({
+  personal,
   correction,
   uid,
   initial,
@@ -125,6 +126,7 @@ export function Report({
   exit,
   send,
 }: {
+  personal?: { full_name: string; contact_email: string; phone: string };
   uid: string;
   initial?: Case;
   correction?: boolean;
@@ -552,6 +554,25 @@ export function Report({
         return (
           <>
             {privateNote}
+            {personal &&
+              (personal.full_name ||
+                personal.phone ||
+                personal.contact_email) && (
+                <button
+                  className="link"
+                  type="button"
+                  onClick={() =>
+                    set((prev) => ({
+                      ...prev,
+                      reporter: prev.reporter || personal.full_name,
+                      contact: prev.contact || personal.phone,
+                      email: prev.email || personal.contact_email,
+                    }))
+                  }
+                >
+                  {t("Заполнить из профиля", "Профилден толтуруу")}
+                </button>
+              )}
             {sections[4].fields.map(field)}
           </>
         );

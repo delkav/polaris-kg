@@ -340,3 +340,21 @@ export function useOutbox(
     flush,
   };
 }
+
+export async function hasPending(uid: string) {
+  return (await list(uid)).length > 0;
+}
+export function clearPersonalDrafts(uid: string) {
+  if (!uid) return;
+  try {
+    for (const key of Object.keys(localStorage)) {
+      if (
+        key.startsWith("polaris:draft:" + uid) ||
+        key.startsWith("polaris:short:" + scope + ":" + uid + ":")
+      )
+        localStorage.removeItem(key);
+    }
+  } catch {
+    /* Browser storage can be disabled independently of the server. */
+  }
+}
