@@ -1,3 +1,4 @@
+import Desk from "./Desk";
 import {
   Quick,
   PublicCase,
@@ -27,7 +28,8 @@ import { MapView } from "./Map";
 import "./style.css";
 import "./mobile.css";
 function App() {
-  const [page, P] = useState("home"),
+  const [desk, setDesk] = useState(false),
+    [page, P] = useState("home"),
     [ky, K] = useState(localStorage.lang === "ky"),
     [rows, R] = useState<Case[]>([]),
     [uid, U] = useState(""),
@@ -47,12 +49,16 @@ function App() {
   const admin = staff;
   useEffect(() => {
     const latest = rows.find((r) => r.id === selected.id);
-    if (page === "item" && latest && latest.status !== selected.status) {
+    if (page === "item" && latest && latest !== selected) {
       C(latest);
       I("");
     }
-  }, [rows, selected.id, selected.status, page]);
+  }, [rows, selected.id, selected, page]);
   const statuses: Record<string, string> = {
+    clarify: t("Нужно уточнить", "Тактоо керек"),
+    active: t("Активный поиск", "Издөө жүрүүдө"),
+    found: t("Найден", "Табылды"),
+    rejected: t("Отклонено", "Четке кагылды"),
     new: t("На проверке", "Текшерүүдө"),
     approved: t("Одобрено", "Бекитилди"),
     closed: t("Завершено", "Жабылды"),
@@ -89,6 +95,10 @@ function App() {
     let live = true;
     R([]);
     S(false);
+    setDesk(false);
+    C((prev) => (prev.id.startsWith("demo") ? prev : blank));
+    I("");
+    seed(undefined);
     if (db && !uid) return;
     const refresh = () =>
       getCases()
@@ -105,7 +115,10 @@ function App() {
         .eq("id", uid)
         .maybeSingle()
         .then(({ data }) => {
-          if (live) S(!!data);
+          if (live) {
+            S(!!data);
+            setDesk(!!data);
+          }
         });
       const channel = client
         .channel("cases")
@@ -144,7 +157,10 @@ function App() {
   }
   async function send(c: Case) {
     await save(c);
-    R((prev) => [c, ...prev.filter((row) => row.id !== c.id)]);
+    R((prev) => [
+      prev.find((row) => row.id === c.id) ?? c,
+      ...prev.filter((row) => row.id !== c.id),
+    ]);
     go("cases");
     M(t("Отправлено на проверку · Демо", "Текшерүүгө жөнөтүлдү · Демо"));
   }
@@ -167,6 +183,24 @@ function App() {
   }
   const home = page === "home",
     map = page === "map";
+  if (desk && staff && (!db || uid))
+    return (
+      <Desk
+        key={uid}
+        cases={rows}
+        uid={uid}
+        problem={msg}
+        exit={() => {
+          setDesk(false);
+          go("profile");
+        }}
+        reload={async () => {
+          const fresh = await getCases();
+          R(fresh);
+          M("");
+        }}
+      />
+    );
   return (
     <div className={"app" + (png ? " printable" : "")} lang={ky ? "ky" : "ru"}>
       <header>
@@ -193,6 +227,17 @@ function App() {
         </div>
       </header>
       <main>
+        {staff && (
+          <button
+            className="cta second"
+            onClick={() => {
+              M("");
+              setDesk(true);
+            }}
+          >
+            {t("Панель координатора", "Координатордун панели")}
+          </button>
+        )}
         {msg && <p role="alert">{msg}</p>}
         {["item", "sos", "public", "quick", "sight", "poster"].includes(
           page,
@@ -433,7 +478,7 @@ function App() {
               </p>
             )}
             {kind === "quick" &&
-              selected.status === "new" &&
+              ["new", "clarify"].includes(selected.status) &&
               selected.owner === uid &&
               !rows.some((c) => c.details?.parent === selected.id) && (
                 <button
@@ -466,65 +511,23 @@ function App() {
                 </button>
               ))}
             {selected.details && !kind && (
-              <Details
-                a={{ ...selected.details, photo: selected.photo }}
-                t={t}
-              />
-            )}
-            <p>{statuses[selected.status]}</p>
-            {admin && selected.contact && (
               <>
-                {!selected.details && <p>{selected.contact}</p>}
-                {selected.status === "new" && !kind && (
-                  <textarea
-                    maxLength={2400}
-                    aria-label={t(
-                      "Описание для ориентировки",
-                      "Издөө барагынын сүрөттөмөсү",
-                    )}
-                    value={selected.description}
-                    onChange={(e) =>
-                      C({ ...selected, description: e.target.value })
-                    }
-                  />
-                )}
-                {selected.status !== "closed" && (
-                  <button
-                    className="cta"
-                    onClick={() =>
-                      run(async () => {
-                        const c = {
-                          ...selected,
-                          status:
-                            selected.status === "new" && !kind
-                              ? "approved"
-                              : "closed",
-                        };
-                        await save(c, true);
-                        C(c);
-                        I("");
-                        R(await getCases());
-                      })
-                    }
-                  >
-                    {kind
-                      ? t("Завершить обработку", "Иштетүүнү аяктоо")
-                      : selected.status === "new"
-                        ? t("Одобрить", "Бекитүү")
-                        : t("Завершить поиск", "Издөөнү аяктоо")}
-                  </button>
-                )}
+                <h3>
+                  {t("Подробности анкеты", "Арыз бергендеги маалыматтар")}
+                </h3>
+                <Details
+                  a={{ ...selected.details, photo: selected.photo }}
+                  t={t}
+                />
               </>
             )}
-            {selected.status === "approved" && admin && (
-              <button
-                className="link"
-                onClick={() => run(async () => I(await poster(selected)))}
-              >
-                {t("Создать ориентировку", "Издөө барагын түзүү")}
-              </button>
+            <p>{statuses[selected.status]}</p>
+            {selected.feedback && (
+              <div className="hint">
+                {t("Ответ координатора", "Координатордун жообу")} ·{" "}
+                {selected.feedback}
+              </div>
             )}
-            {png && <Exports png={png} t={t} />}
           </>
         )}
         {page === "profile" && (
@@ -543,6 +546,7 @@ function App() {
                 className="cta"
                 onClick={() => {
                   S(!staff);
+                  setDesk(!staff);
                   go("cases");
                 }}
               >

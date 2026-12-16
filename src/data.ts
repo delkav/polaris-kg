@@ -21,7 +21,13 @@ export const blank = {
   id: "",
   owner: "",
 };
-export type Case = typeof blank & { details?: Record<string, string> | null };
+export type Case = typeof blank & {
+  revision?: number;
+  created_at?: string;
+  feedback?: string | null;
+  poster_text?: string | null;
+  details?: Record<string, string> | null;
+};
 export const samples = ["Айдана", "Бакыт"].map((name, i) => ({
   ...blank,
   id: "demo" + i,
@@ -57,7 +63,9 @@ export async function save(c: Case, update = false) {
     localStorage.setItem(
       "polaris1",
       JSON.stringify(
-        update ? rows.map((r) => (r.id === c.id ? c : r)) : [c, ...rows],
+        update
+          ? rows.map((r) => (r.id === c.id ? c : r))
+          : [{ ...c, created_at: new Date().toISOString() }, ...rows],
       ),
     );
   }

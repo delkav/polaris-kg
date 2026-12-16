@@ -28,11 +28,12 @@ export async function poster(c: Case) {
     }
     return result;
   };
-  const names = wrap(
-    c.name + (c.age ? " • " + (c.details ? "≈ " : "") + c.age : ""),
-    28,
-  );
-  const rows = [...wrap(c.place || "", 40), ...wrap(c.description || "", 40)];
+  const names = c.poster_text
+    ? []
+    : wrap(c.name + (c.age ? " • " + (c.details ? "≈ " : "") + c.age : ""), 28);
+  const rows = c.poster_text
+    ? wrap(c.poster_text, 40)
+    : [...wrap(c.place || "", 40), ...wrap(c.description || "", 40)];
   el.height = Math.max(1200, 900 + names.length * 60 + rows.length * 44 + 100);
   const g = el.getContext("2d")!;
   g.fillStyle = "white";
@@ -63,11 +64,12 @@ export async function poster(c: Case) {
     line(name, y, 48);
     y += 60;
   }
-  line(
-    [c.district, c.date, c.details?.time].filter(Boolean).join(" · "),
-    y,
-    37,
-  );
+  if (!c.poster_text)
+    line(
+      [c.district, c.date, c.details?.time].filter(Boolean).join(" · "),
+      y,
+      37,
+    );
   for (const row of rows) {
     y += 44;
     line(row, y, 32);
