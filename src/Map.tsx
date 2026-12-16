@@ -68,7 +68,7 @@ export function MapView({
         .addTo(group);
       if (!shown) return;
       target.extend(layer.getBounds());
-      if (!selected && count === 0) return;
+      if (count === 0) return;
       if (selected) layer.bringToFront();
       const [lon, lat] = feature.properties.center;
       L.marker([lat, lon], {
@@ -76,18 +76,16 @@ export function MapView({
         icon: L.divIcon({
           html: String(count),
           className: "bubble" + (selected ? " focusBubble" : ""),
-          iconSize: [36, 36],
+          iconSize: [48, 48],
         }),
       })
         .on("click", () => choose(name))
         .addTo(group);
     });
-    const point =
-      district === "Октябрьский"
-        ? [42.837, 74.606]
-        : district === "Ленинский"
-          ? [42.875, 74.569]
-          : null;
+    const center = boundaries.features.find(
+      (f) => f.properties.name === district,
+    )?.properties.center;
+    const point = center ? [center[1], center[0]] : null;
     if (point && radius) {
       const circle = L.circle([point[0], point[1]], {
         radius: radius * 1000,
@@ -134,8 +132,8 @@ export function MapView({
       ))}
       <p>
         {ky
-          ? "Демо · Райондор боюнча маалымат. Белгилер так даректерди көрсөтпөйт."
-          : "Демо · Цифры показывают число поисков по районам. Метки размещены условно."}
+          ? "Сандар активдүү издөөлөрдү көрсөтөт. Радиус райондун шарттуу борборунан эсептелет. Так дарек көрсөтүлбөйт."
+          : "Цифры показывают число активных поисков. Радиус отсчитывается от условного центра района. Точное место исчезновения на карте не отмечено."}
       </p>
     </>
   );

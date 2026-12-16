@@ -1,3 +1,12 @@
+import { card, useFeed } from "./feed";
+import {
+  CircleCheck,
+  RefreshCw,
+  Radio,
+  CloudOff,
+  MapPinned,
+} from "lucide-react";
+import "./feed.css";
 import { useNetwork, useOutbox, markDown, networkError } from "./offline";
 import { WifiOff, CloudCheck, Clock3 } from "lucide-react";
 import "./connection.css";
@@ -206,12 +215,54 @@ function App() {
       live = false;
     };
   }, [uid, net.online]);
-  const all = React.useMemo(() => examples(t), [ky]);
+  const [publicId, selectPublic] = useState("");
+  const feed = useFeed(net.online);
+  const all = React.useMemo(() => {
+    if (db) return (feed.snapshot?.items || []).map(card);
+    const local = rows
+      .filter((c) => c.status === "active" || c.status === "found")
+      .map((c) =>
+        card({
+          id: c.id,
+          status: c.status === "active" ? "active" : "found",
+          district: c.district,
+          posted_at: c.created_at || new Date().toISOString(),
+          last_date: c.date,
+          last_time: c.details?.time || "",
+          poster: c.poster_text || c.name,
+          cover: c.photo || c.details?.full || c.details?.extra || null,
+        }),
+      );
+    return [
+      ...local,
+      ...examples(t).map((c) => ({
+        ...c,
+        status: c.status === "approved" ? "active" : "found",
+      })),
+    ];
+  }, [feed.snapshot?.items, db ? null : rows, ky]);
   const samples = React.useMemo(
-    () => all.filter((c) => c.status === "approved"),
+    () => all.filter((c) => c.status === "active"),
     [all],
   );
-  const current = all.find((c) => c.id === selected.id);
+  const finished = all.filter(
+    (c) => c.status === "found" && (!district || district === c.district),
+  );
+  const current = samples.find((c) => c.id === publicId);
+  const stale = !!db && (!net.online || feed.failed);
+  const ready = !db || !!feed.snapshot;
+  function openPublic(c: Case) {
+    selectPublic(c.id);
+    A(page);
+    go("public");
+  }
+  useEffect(() => {
+    if (!["public", "poster", "sight"].includes(page)) return;
+    if (!current && ready) {
+      go(back === "map" ? "map" : "home");
+      M(t("Ориентировка больше не активна.", "Издөө аяктады же жарыя алынды."));
+    } else if (page === "poster" && stale) go("public");
+  }, [current, ready, page, stale]);
   const kind = selected.details?.kind;
   function requireLogin(p: string) {
     if (db && !uid) {
@@ -279,7 +330,7 @@ function App() {
   function open(c: Case) {
     A(page);
     C(c);
-    go(c.id.startsWith("demo") ? "public" : "item");
+    go("item");
   }
   const home = page === "home",
     map = page === "map";
@@ -295,6 +346,7 @@ function App() {
         problem={networkError({ message: msg }) ? disconnected : msg}
         exit={() => {
           setDesk(false);
+          feed.refresh();
           go("profile");
         }}
         reload={async () => {
@@ -428,11 +480,62 @@ function App() {
                 </button>
               ))}
             </div>
-            <div className="bar">
+            {db && (
+              <section className={"feedSync" + (stale ? " stale" : "")}>
+                <div role="status">
+                  {stale ? <CloudOff size={17} /> : <Radio size={17} />}
+                  <span>
+                    {stale
+                      ? t("Нет свежих данных", "Жаңы маалымат жок")
+                      : !ready
+                        ? t("Загрузка…", "Жүктөлүүдө…")
+                        : t("Обновлено", "Жаңыртылды")}
+                    {feed.snapshot &&
+                      " · " +
+                        new Date(feed.snapshot.time).toLocaleString(
+                          ky ? "ky-KG" : "ru-RU",
+                          {
+                            day: "2-digit",
+                            month: "2-digit",
+                            hour: "2-digit",
+                            minute: "2-digit",
+                          },
+                        )}
+                  </span>
+                </div>
+                <button
+                  aria-label={t("Обновить ленту", "Тизмени жаңыртуу")}
+                  onClick={() => (net.online ? feed.refresh() : net.retry())}
+                >
+                  <RefreshCw size={19} />
+                </button>
+              </section>
+            )}
+            {db && feed.failed && net.online && (
+              <p className="hint">
+                {t(
+                  "Не удалось получить ленту. Проверьте подключение и установку feed.sql.",
+                  "Тизме жүктөлгөн жок. Байланышты жана feed.sql файлын текшериңиз.",
+                )}
+              </p>
+            )}
+            {db && !feed.stored && (
+              <small>
+                {t("Офлайн-копия недоступна.", "Офлайн көчүрмө жеткиликсиз.")}
+              </small>
+            )}
+            {db && stale && ready && (
+              <p className="hint">
+                {t(
+                  "Сохранённая копия. Статусы могли измениться. Распространение отключено.",
+                  "Сакталган көчүрмө. Абал өзгөрүшү мүмкүн. Бөлүшүү өчүрүлдү.",
+                )}
+              </p>
+            )}
+            <div className="bar feedHeading">
               <h2>
-                {t("Сейчас ищут", "Издөөдө")} · {active.length}
+                {t("Сейчас ищут", "Издөөдө")} · {ready ? active.length : "—"}
               </h2>
-              <em>Демо</em>
               <button
                 aria-label={
                   district
@@ -459,11 +562,12 @@ function App() {
                 ))}
               </select>
             )}
-            {map && (
+            {map && ready && (
               <>
                 {district && active.length > 0 ? (
                   <label>
-                    {t("Радиус поиска", "Издөө радиусу")} · {radius} км
+                    {t("Радиус от центра района", "Райондун борборунан радиус")}{" "}
+                    · {radius} км
                     <input
                       type="range"
                       min="0.5"
@@ -500,22 +604,69 @@ function App() {
                 />
               </>
             )}
-            <small className="localhint">
-              {t("Демо-ориентировки · версия от ", "Демо маалымат · версия ")}
-              {new Date(__DEMO_BUILD__).toLocaleString(ky ? "ky-KG" : "ru-RU", {
-                dateStyle: "short",
-                timeStyle: "short",
-              })}
-            </small>
+            {!db && (
+              <small className="localhint">
+                {t("Локальная демонстрация", "Жергиликтүү демо")} ·{" "}
+                {new Date(__DEMO_BUILD__).toLocaleDateString()}
+              </small>
+            )}
             <div className="stack">
               {active.map((c) => (
-                <Card key={c.id} c={c} t={t} open={open} />
+                <Card key={c.id} c={c} t={t} open={openPublic} />
               ))}
-              {!active.length && t("Нет активных поисков", "Издөө жок")}
-              {!map && (!district || district === all[2].district) && (
+              {!active.length && (
+                <section className="feedEmpty">
+                  <MapPinned size={28} />
+                  <b>
+                    {!ready
+                      ? stale
+                        ? t("Лента недоступна", "Тизме жеткиликсиз")
+                        : t("Загружаем ориентировки…", "Маалымат жүктөлүүдө…")
+                      : district
+                        ? t(
+                            "В этом районе нет активных поисков",
+                            "Бул райондо издөө жок",
+                          )
+                        : t("Активных поисков пока нет", "Азырынча издөө жок")}
+                  </b>
+                  {ready && district ? (
+                    <button onClick={() => F("")}>
+                      {t("Все районы", "Бардык райондор")}
+                    </button>
+                  ) : !ready && stale ? (
+                    <small>
+                      {t(
+                        "Для первой загрузки нужна связь.",
+                        "Биринчи жүктөө үчүн интернет керек.",
+                      )}
+                    </small>
+                  ) : null}
+                </section>
+              )}
+              {!map && finished.length > 0 && (
                 <>
-                  <h3>{t("Завершённые поиски", "Аяктаган издөөлөр")}</h3>
-                  <Card c={all[2]} t={t} open={open} />
+                  <h3>
+                    {t("Завершённые поиски", "Аяктаган издөөлөр")} ·{" "}
+                    {finished.length}
+                  </h3>
+                  {finished.map((c) => (
+                    <article className="feedFound" key={c.id}>
+                      <CircleCheck size={24} />
+                      <div>
+                        <b>{t("Человек найден", "Адам табылды")}</b>
+                        <small>
+                          {c.district} ·{" "}
+                          {c.created_at
+                            ? new Date(c.created_at).toLocaleDateString(
+                                ky ? "ky-KG" : "ru-RU",
+                                { timeZone: "Asia/Bishkek" },
+                              )
+                            : c.date}{" "}
+                          · №{c.id.slice(0, 8)}
+                        </small>
+                      </div>
+                    </article>
+                  ))}
                 </>
               )}
             </div>
@@ -530,6 +681,7 @@ function App() {
         {page === "public" && current && (
           <PublicCase
             c={current}
+            stale={stale}
             t={t}
             sight={() => requireLogin("sight")}
             share={() =>
@@ -541,14 +693,18 @@ function App() {
             }
           />
         )}
-        {page === "poster" && png && <Exports png={png} t={t} />}
+        {page === "poster" && current && !stale && png && (
+          <Exports png={png} t={t} />
+        )}
         {page === "team" && <Team t={t} />}
         {quickCorrection && (
           <button className="link" onClick={() => go("item")}>
             {t("Назад", "Артка")}
           </button>
         )}
-        {(page === "quick" || page === "sight" || quickCorrection) &&
+        {(page === "quick" ||
+          (page === "sight" && current) ||
+          quickCorrection) &&
           (!db || uid) && (
             <Quick
               key={page + uid}
@@ -936,7 +1092,7 @@ function App() {
           </>
         )}
       </main>
-      {!(page === "public" && current?.status === "approved") && (
+      {!(page === "public" && current?.status === "active") && (
         <nav>
           {[Search, ClipboardList, UsersRound, UserRound].map((Icon, i) => {
             const p = ["home", "cases", "team", "profile"][i];

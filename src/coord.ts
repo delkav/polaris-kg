@@ -126,12 +126,20 @@ export async function manage(
 ) {
   const rev = row.revision || 0;
   if (db) {
-    const { error } = await db.rpc("polaris_manage", {
-      p_id: row.id,
-      p_revision: rev,
-      p_action: action,
-      p_data: payload,
-    });
+    const { error } =
+      action === "status" && payload.status === "active"
+        ? await db.rpc("polaris_publish_demo", {
+            p_id: row.id,
+            p_revision: rev,
+            p_poster: payload.poster,
+            p_confirm: payload.checked === "true",
+          })
+        : await db.rpc("polaris_manage", {
+            p_id: row.id,
+            p_revision: rev,
+            p_action: action,
+            p_data: payload,
+          });
     if (error) throw error;
     return;
   }
@@ -152,6 +160,7 @@ export async function manage(
     c.feedback = body;
     body = c.status + ">" + payload.status + (body ? " · " + body : "");
     c.status = payload.status;
+    if (c.status === "active") c.poster_text = payload.poster;
   } else if (action === "poster") c.poster_text = body;
   else if (action === "edit") {
     const { time, height, full, extra, ...fields } = payload;

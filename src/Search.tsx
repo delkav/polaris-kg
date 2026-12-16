@@ -124,17 +124,22 @@ export function Card({ c, t, open }: Props & { open: (c: Case) => void }) {
       <div className="copy">
         <Tag c={c} t={t} />
         <h2>
-          {c.name}, {c.age}
+          {c.name}
+          {c.age && ", " + c.age}
         </h2>
         <div className="line">
           <Clock3 size={16} />
-          {c.date}, {c.details?.time}
+          {[displayDate(c.date), c.details?.time].filter(Boolean).join(" · ")}
         </div>
         <div className="line">
           <MapPin size={16} />
           <div>
-            {c.place}
-            <br />
+            {c.place && (
+              <>
+                {c.place}
+                <br />
+              </>
+            )}
             {c.district} {t("район", "району")}
           </div>
         </div>
@@ -172,51 +177,81 @@ export function PublicCase({
   c,
   t,
   sight,
+  stale,
   share,
-}: Props & { sight: () => void; share: () => void }) {
+}: Props & { stale?: boolean; sight: () => void; share: () => void }) {
   return (
     <div className="publicCase">
       <Photo c={c} t={t} />
       <div className="stack">
         <Tag c={c} t={t} />
         <h2>
-          {c.name}, {c.age}
+          {c.name}
+          {c.age && ", " + c.age}
         </h2>
-        <div>
-          <b>
-            {c.place} · {c.date}, {c.details?.time}
-          </b>
-          <small>{c.district} · Бишкек</small>
-        </div>
+        {stale && (
+          <p className="hint">
+            {t(
+              "Офлайн-копия. Статус может измениться.",
+              "Офлайн көчүрмө. Абал өзгөрүшү мүмкүн.",
+            )}
+          </p>
+        )}
+        {c.poster_text ? (
+          <div className="approvedCopy">
+            <small>
+              {t("Учебная ориентировка", "Окуу маалыматы")} · №
+              {c.id.slice(0, 8)}
+            </small>
+            <p>{c.description}</p>
+            <small>
+              {c.district} · {displayDate(c.date)} {c.details?.time}
+            </small>
+          </div>
+        ) : (
+          <div>
+            <b>
+              {c.place} · {c.date}, {c.details?.time}
+            </b>
+            <small>{c.district} · Бишкек</small>
+          </div>
+        )}
         {c.status !== "closed" && (
           <>
-            <div className="facts">
-              <div>
-                <small>{t("Рост", "Бою")}</small>
-                <b>{c.details?.height} см</b>
-              </div>
-              <div>
-                <small>{t("Телосложение", "Дене түзүлүшү")}</small>
-                <b>{c.details?.build}</b>
-              </div>
-            </div>
-            <div>
-              <small>{t("Одежда и приметы", "Кийими жана белгилери")}</small>
-              <b>{c.description}</b>
-            </div>
-            <div>
-              <h3>{t("Последние сведения", "Акыркы маалымат")}</h3>
-              <div className="time">
-                {c.details?.time} · {c.place}
-              </div>
-              <div className="time">{c.details?.before}</div>
-            </div>
+            {!c.poster_text && (
+              <>
+                {" "}
+                <div className="facts">
+                  <div>
+                    <small>{t("Рост", "Бою")}</small>
+                    <b>{c.details?.height} см</b>
+                  </div>
+                  <div>
+                    <small>{t("Телосложение", "Дене түзүлүшү")}</small>
+                    <b>{c.details?.build}</b>
+                  </div>
+                </div>
+                <div>
+                  <small>
+                    {t("Одежда и приметы", "Кийими жана белгилери")}
+                  </small>
+                  <b>{c.description}</b>
+                </div>
+                <div>
+                  <h3>{t("Последние сведения", "Акыркы маалымат")}</h3>
+                  <div className="time">
+                    {c.details?.time} · {c.place}
+                  </div>
+                  <div className="time">{c.details?.before}</div>
+                </div>
+              </>
+            )}
             <div className="foot">
               <button className="cta" onClick={sight}>
                 <Eye size={20} />
                 {t("Я видел(а) этого человека", "Бул адамды көрдүм")}
               </button>
-              <button className="cta second" onClick={share}>
+              <button className="cta second" disabled={stale} onClick={share}>
                 <Share2 size={19} />
                 {t("Поделиться ориентировкой", "Издөө барагын бөлүшүү")}
               </button>

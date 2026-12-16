@@ -408,6 +408,7 @@ function App({ cases, uid, exit, reload, problem, offline, restored, retry }) {
           status: codes[patch.s],
           body: patch.reason || "",
           checked: patch.s === 3 ? "true" : "",
+          poster: patch.s === 3 ? draft : undefined,
         };
       if (patch.raw) {
         const other = patch.photos.filter((_, i) => i !== patch.cover);
@@ -582,8 +583,8 @@ function App({ cases, uid, exit, reload, problem, offline, restored, retry }) {
             <ShieldCheck />
             <b>Учебный режим</b>
             <p>
-              Только тестовые данные. Макеты видят координаторы. Внешняя
-              публикация отключена.
+              Только тестовые данные. Подтверждённые макеты видны в ленте без
+              входа.
             </p>
           </div>
           <div className="user">
@@ -655,7 +656,7 @@ function App({ cases, uid, exit, reload, problem, offline, restored, retry }) {
                 }
               </p>
             </div>
-            <span className="demo">ДЕМО · V0.6</span>
+            <span className="demo">ДЕМО · V0.7</span>
           </div>
           {section === 0 && (
             <div className="stats">
@@ -1006,6 +1007,11 @@ function App({ cases, uid, exit, reload, problem, offline, restored, retry }) {
                   <div>{draft}</div>
                   <b>УЧЕБНЫЙ МАКЕТ · НЕ РАСПРОСТРАНЯТЬ</b>
                 </div>
+                {r.s === 2 && r.raw.details?.share !== "yes" && (
+                  <p role="alert">
+                    Публикация недоступна без согласия на учебную ориентировку.
+                  </p>
+                )}
                 {r.s < 3 ? (
                   <>
                     <label>
@@ -1020,7 +1026,11 @@ function App({ cases, uid, exit, reload, problem, offline, restored, retry }) {
                         }}
                       />
                     </label>
-                    <p>Не добавляй личные контакты или данные о здоровье.</p>
+                    <p>
+                      В ленту попадёт весь текст макета. Убери контакты, точный
+                      адрес и данные о здоровье. Первая строка — имя и возраст,
+                      вторая — ориентир.
+                    </p>
                     <div className="actions">
                       <button
                         onClick={() => {
@@ -1041,11 +1051,17 @@ function App({ cases, uid, exit, reload, problem, offline, restored, retry }) {
                       </button>
                       {r.s === 2 && (
                         <button
-                          disabled={dirty || !draft.trim() || busy}
+                          disabled={
+                            dirty ||
+                            !draft.trim() ||
+                            busy ||
+                            offline ||
+                            r.raw.details?.share !== "yes"
+                          }
                           className="primary"
                           onClick={() => P("s3")}
                         >
-                          Опубликовать в демо
+                          Опубликовать в ленте
                         </button>
                       )}
                     </div>
@@ -1180,7 +1196,7 @@ function App({ cases, uid, exit, reload, problem, offline, restored, retry }) {
                         "Вернуть на проверку?",
                         "Запросить уточнение",
                         r.s === 3 ? "Снять с публикации?" : "Одобрить анкету?",
-                        "Опубликовать в демо?",
+                        "Опубликовать в ленте?",
                         "Завершить поиск?",
                         "Отклонить заявку",
                         "Завершить обработку?",
@@ -1207,15 +1223,23 @@ function App({ cases, uid, exit, reload, problem, offline, restored, retry }) {
                       {s === 2
                         ? "Макет останется доступен координатору. Публикация выполняется отдельно."
                         : s === 4
-                          ? "Учебная ориентировка будет снята с публикации."
-                          : "Статус сохранится в системе. Во внешние каналы ничего не отправляется."}
+                          ? "Фото и текст исчезнут из ленты. В завершённых останутся район, номер и дата завершения."
+                          : "Статус сохранится в системе. Рассылки в соцсети нет."}
+                    </p>
+                  )}
+                  {s === 3 && (
+                    <p>
+                      Демо-лента доступна без регистрации. Офлайн-копия может
+                      оставаться на устройстве до 6 часов после последней
+                      синхронизации.
                     </p>
                   )}
                   {s === 3 && (
                     <label className="check">
                       <input type="checkbox" required />
-                      Макет проверен. Личные контакты и закрытые сведения
-                      исключены.
+                      Разрешаю просмотр без входа. Проверены текст, фото, район,
+                      дата и время. Данные вымышленные, контакты и закрытые
+                      сведения исключены.
                     </label>
                   )}
                   <div className="actions">

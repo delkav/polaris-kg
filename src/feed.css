@@ -1,0 +1,99 @@
+.app .feedSync,
+.app .feedSync div,
+.feedFound {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+}
+.app .feedSync {
+  justify-content: space-between;
+  color: #14624d;
+  font-size: 14px;
+}
+.app .feedSync.stale {
+  color: #883c13;
+}
+.app .feedSync button,
+.app .feedHeading button {
+  display: grid;
+  place-items: center;
+  width: 48px;
+  height: 48px;
+  border-radius: 14px;
+  background: #f1f5f9;
+}
+.feedHeading h2 {
+  margin: 0;
+  font-size: 21px;
+}
+.app .feedHeading {
+  margin: 6px 0 15px;
+  justify-content: space-between;
+}
+.feedEmpty {
+  padding: 24px 10px;
+  border-radius: 16px;
+  background: #f2f6fa;
+  color: #2b465f;
+  display: grid;
+  gap: 12px;
+  justify-items: center;
+  text-align: center;
+}
+.feedEmpty button {
+  min-height: 48px;
+  padding: 0 18px;
+  border: 1px solid #b4c3d0;
+  border-radius: 12px;
+}
+.feedFound {
+  padding: 16px;
+  background: #edf8f3;
+  border-radius: 14px;
+  color: #145844;
+}
+.feedFound small,
+.approvedCopy small {
+  display: block;
+  line-height: 1.5;
+  margin-top: 4px;
+}
+.app .approvedCopy p {
+  white-space: pre-line;
+  color: #1d354a;
+  line-height: 1.6;
+  margin: 12px 0;
+}
+.feedCard .copy,
+.publicCase,
+.feedFound {
+  overflow-wrap: anywhere;
+  min-width: 0;
+}
+.feedFound svg {
+  flex-shrink: 0;
+}
+.app .bubble {
+  line-height: 46px;
+  border: 2px solid white;
+  box-shadow: 0 2px 8px #132e4f44;
+}
+.app .districtRow {
+  min-height: 48px;
+}
+.app .feedCard .copy h2,
+.app .feedCard .copy .line {
+  display: -webkit-box;
+  -webkit-line-clamp: 3;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+.app .feedCard .copy .line {
+  display: flex;
+}
+.app .feedCard .line div {
+  display: -webkit-box;
+  -webkit-line-clamp: 3;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
