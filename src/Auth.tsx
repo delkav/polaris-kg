@@ -17,7 +17,15 @@ export function Splash({ t }: { t: Translate }) {
 }
 
 type Step =
-  "welcome" | "login" | "register" | "verify" | "forgot" | "sent" | "update";
+  | "welcome"
+  | "login"
+  | "register"
+  | "verify"
+  | "forgot"
+  | "sent"
+  | "update"
+  | "expired"
+  | "resend";
 type Props = {
   t: Translate;
   start: Step;
@@ -39,7 +47,9 @@ export function Auth({
   toggle,
 }: Props) {
   const [step, S] = useState(start),
-    [method, choose] = useState<"phone" | "email">("phone"),
+    [method, choose] = useState<"phone" | "email">(
+      start === "expired" ? "email" : "phone",
+    ),
     [name, N] = useState(""),
     [email, E] = useState(""),
     [number, P] = useState(""),
@@ -104,7 +114,18 @@ export function Auth({
         throw Error(
           t("Введите 9 цифр после +996.", "+996дан кийин 9 сан жазыңыз."),
         );
-      if (login) {
+      if (mailScreen || step === "sent") {
+        if (!resend || seconds > 0 || (reset && step === "sent")) return;
+        const { error } = await auth.resend({
+          type: "signup",
+          email: email.trim(),
+          options: { emailRedirectTo: url },
+        });
+        if (error) throw error;
+        R(false);
+        countdown();
+        move("sent");
+      } else if (login) {
         const { error } = await auth.signInWithPassword({
           ...contact,
           password,
@@ -156,6 +177,11 @@ export function Auth({
         done();
       }
     } catch (e: any) {
+      V(false);
+      if (login && !phone && e.code === "email_not_confirmed") {
+        move("resend");
+        return;
+      }
       const msg = String(e.message || "");
       const key = e.code || "";
       F(
@@ -212,6 +238,12 @@ export function Auth({
       B(false);
     }
   }
+  const mailScreen = step === "expired" || step === "resend";
+  const sendAgain = t("Отправить письмо повторно", "Катты кайра жөнөтүү");
+  const againLabel = seconds
+    ? t("Повторить через ", "Кайталоо ") +
+      new Date(seconds * 1000).toISOString().slice(14, 19)
+    : sendAgain;
   const signIn = (
     <button type="button" className="plain" onClick={() => move("login")}>
       {t("Уже есть аккаунт? Войти", "Аккаунт барбы? Кирүү")}
@@ -233,6 +265,81 @@ export function Auth({
       {message}
     </div>
   );
+  if (mailScreen)
+    return (
+      <div className="gate" lang={t("ru", "ky")}>
+        <div className="gateTop">
+          <button type="button" disabled={busy} onClick={() => move("login")}>
+            <ArrowLeft size={20} />
+            {t("Ко входу", "Кирүүгө кайтуу")}
+          </button>
+          {lang}
+        </div>
+        <div className="gateSymbol">
+          <Mail />
+        </div>
+        <h1>
+          {step === "expired"
+            ? t(
+                "Не удалось проверить ссылку",
+                "Шилтемени текшерүү мүмкүн болгон жок",
+              )
+            : t("Подтвердите почту", "Почтаңызды ырастаңыз")}
+        </h1>
+        <p>
+          {step === "expired"
+            ? t(
+                "Возможно, срок ссылки истёк или её уже открывали. Для подтверждения регистрации запросите новое письмо.",
+                "Шилтеме эскирген же мурда ачылган болушу мүмкүн. Катталууну ырастоо үчүн жаңы кат сураңыз.",
+              )
+            : t(
+                "Для входа откройте ссылку из последнего письма о регистрации. Если письма нет, проверьте спам или запросите новое.",
+                "Кирүү үчүн акыркы каттагы шилтемени ачыңыз. Спамды текшериңиз же жаңы кат сураңыз.",
+              )}
+        </p>
+        <form
+          onSubmit={(e) => {
+            e.preventDefault();
+            void submit(true);
+          }}
+        >
+          <label htmlFor="resendEmail">
+            {t("Почта при регистрации", "Катталган почта")}
+          </label>
+          <input
+            type="email"
+            id="resendEmail"
+            value={email}
+            autoComplete="email"
+            onChange={(e) => E(e.target.value)}
+            required
+            placeholder="name@example.com"
+            disabled={busy}
+          />
+          {error && <p role="alert">{error}</p>}
+          {!online && (
+            <button className="plain" type="button" onClick={retry}>
+              {t("Нет сети. Повторить подключение", "Байланышты текшерүү")}
+            </button>
+          )}
+          <button
+            type="submit"
+            className="solid"
+            disabled={!online || busy || seconds > 0}
+          >
+            {busy ? "…" : againLabel}
+          </button>
+          <button
+            type="button"
+            className="plain"
+            disabled={busy}
+            onClick={() => move("forgot")}
+          >
+            {t("Забыли пароль?", "Сырсөздү унуттуңузбу?")}
+          </button>
+        </form>
+      </div>
+    );
   if (step === "welcome")
     return (
       <div className="gate welcome" lang={t("ru", "ky")}>
@@ -345,13 +452,26 @@ export function Auth({
                           )}
           </p>
           {step === "sent" ? (
-            <button
-              type="button"
-              className="solid"
-              onClick={() => move("login")}
-            >
-              {t("Ко входу", "Кирүүгө кайтуу")}
-            </button>
+            <>
+              {error && <p role="alert">{error}</p>}
+              <button
+                type="button"
+                className="solid"
+                onClick={() => move("login")}
+              >
+                {t("Ко входу", "Кирүүгө кайтуу")}
+              </button>
+              {!reset && (
+                <button
+                  className="plain"
+                  type="button"
+                  disabled={!online || seconds > 0 || busy}
+                  onClick={() => submit(true)}
+                >
+                  {againLabel}
+                </button>
+              )}
+            </>
           ) : (
             <>
               {register && (

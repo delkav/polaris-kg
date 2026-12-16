@@ -1,7 +1,45 @@
 import { createClient } from "@supabase/supabase-js";
 const { VITE_SUPABASE_URL: url, VITE_SUPABASE_PUBLISHABLE_KEY: key } =
   import.meta.env;
+// Capture the return before the auth client consumes the fragment.
+// Never use a previously signed-in account as proof that this link worked.
+const incoming = (() => {
+  const hash = new URLSearchParams(location.hash.slice(1)),
+    query = new URLSearchParams(location.search);
+  const error =
+    hash.has("error") ||
+    hash.has("error_code") ||
+    query.has("error") ||
+    query.has("error_code");
+  const signup = hash.get("type") === "signup";
+  if (!error && !signup) return null;
+  return { error, token: signup ? hash.get("access_token") : null };
+})();
 export const db = url && key ? createClient(url, key) : null;
+export type LinkResult = "confirmed" | "failed";
+async function resolveLink(): Promise<LinkResult> {
+  const token = incoming?.token;
+  if (incoming) incoming.token = null;
+  try {
+    if (!db || !incoming) return "failed";
+    const { error } = await db.auth.initialize();
+    if (error || incoming.error || !token) return "failed";
+    const {
+      data: { session },
+    } = await db.auth.getSession();
+    return session?.access_token === token && session.user.email_confirmed_at
+      ? "confirmed"
+      : "failed";
+  } catch {
+    return "failed";
+  } finally {
+    const clean = new URL(location.href);
+    for (const key of ["error", "error_description", "error_code", "error_uri"])
+      clean.searchParams.delete(key);
+    history.replaceState(history.state, "", clean.pathname + clean.search);
+  }
+}
+export const emailReturn = db && incoming ? resolveLink() : null;
 export const districts = [
   "Октябрьский",
   "Ленинский",

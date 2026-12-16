@@ -35,7 +35,16 @@ import {
   ChevronLeft,
   SlidersHorizontal,
 } from "lucide-react";
-import { db, blank, districts, getCases, save, type Case } from "./data";
+import {
+  emailReturn,
+  type LinkResult,
+  db,
+  blank,
+  districts,
+  getCases,
+  save,
+  type Case,
+} from "./data";
 import { poster } from "./output";
 import { MapView } from "./Map";
 import "./style.css";
@@ -59,6 +68,9 @@ function App() {
     [loading, setLoading] = useState(true),
     [intro, setIntro] = useState(
       () => !!db && !localStorage.getItem("polaris-intro"),
+    ),
+    [link, setLink] = useState<LinkResult | "waiting" | null>(
+      emailReturn ? "waiting" : null,
     ),
     [recover, setRecover] = useState(false),
     [radius, setRadius] = useState(1),
@@ -126,6 +138,7 @@ function App() {
       localStorage.setItem("polaris-intro", "seen");
       setIntro(false);
     }
+    setLink(null);
     setRecover(false);
     resume("");
     P(p);
@@ -150,6 +163,11 @@ function App() {
   }
   useEffect(() => {
     if (!db) return;
+    if (emailReturn)
+      void emailReturn.then((result) => {
+        setIntro(false);
+        setLink(result);
+      });
     const { data } = db.auth.onAuthStateChange((event, session) => {
       if (event === "PASSWORD_RECOVERY") {
         setRecover(true);
@@ -360,15 +378,40 @@ function App() {
   }
   const home = page === "home",
     map = page === "map";
-  if (loading) return <Splash t={t} />;
+  if (loading || link === "waiting") return <Splash t={t} />;
+  if (link === "confirmed" && uid)
+    return (
+      <div className="gate welcome" lang={ky ? "ky" : "ru"}>
+        <div className="gateSymbol">
+          <CircleCheck />
+        </div>
+        <h1>{t("Почта подтверждена", "Почта ырасталды")}</h1>
+        <p>{t("Вы уже вошли в POLARIS.", "POLARIS колдонмосуна кирдиңиз.")}</p>
+        <button className="solid" onClick={() => go("home")}>
+          {t("Перейти в приложение", "Колдонмого өтүү")}
+        </button>
+      </div>
+    );
   if (
     db &&
-    (recover || intro || page === "auth" || (page === "profile" && !uid))
+    (link ||
+      recover ||
+      intro ||
+      page === "auth" ||
+      (page === "profile" && !uid))
   )
     return (
       <Auth
-        key={recover ? "recovery" : "access"}
-        start={recover ? "update" : intro ? "welcome" : "login"}
+        key={link || (recover ? "recovery" : "access")}
+        start={
+          recover
+            ? "update"
+            : link === "failed"
+              ? "expired"
+              : intro
+                ? "welcome"
+                : "login"
+        }
         t={t}
         online={net.online}
         sms={net.sms}
