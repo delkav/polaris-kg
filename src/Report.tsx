@@ -118,6 +118,7 @@ function today() {
     .slice(0, 10);
 }
 export function Report({
+  correction,
   uid,
   initial,
   t,
@@ -126,25 +127,40 @@ export function Report({
 }: {
   uid: string;
   initial?: Case;
+  correction?: boolean;
   t: Translate;
   exit: (saved: boolean) => void;
   send: (c: Case) => Promise<void>;
 }) {
-  const key = "polaris:draft:" + (uid || "demo") + (initial?.id || "");
+  const key =
+    "polaris:draft:" +
+    (uid || "demo") +
+    (initial?.id || "") +
+    (correction ? ":revision:" + (initial?.revision ?? 0) : "");
   const [saved, setSaved] = useState(() => localStorage.getItem(key));
   const [a, set] = useState<Answers>({
     city: "Бишкек",
-    ...(initial
+    ...(correction && initial
       ? {
-          first: initial.name,
-          place: initial.place,
-          contact: initial.contact,
+          ...initial.details,
           photo: initial.photo,
-          parent: initial.id,
+          contact: initial.contact,
+          date: initial.date,
+          district: initial.district,
+          first: initial.details?.first || initial.name,
+          place: initial.details?.place || initial.place,
         }
-      : {}),
+      : initial
+        ? {
+            first: initial.name,
+            place: initial.place,
+            contact: initial.contact,
+            photo: initial.photo,
+            parent: initial.id,
+          }
+        : {}),
   });
-  const [step, go] = useState(0),
+  const [step, go] = useState(correction && !saved ? 1 : 0),
     [busy, wait] = useState(false),
     [error, fail] = useState(""),
     [editing, edit] = useState(false);
@@ -234,7 +250,7 @@ export function Report({
     try {
       await send({
         ...blank,
-        id: crypto.randomUUID(),
+        id: correction && initial ? initial.id : crypto.randomUUID(),
         owner: uid,
         name,
         age: age(a),
@@ -541,7 +557,7 @@ export function Report({
             type="button"
             className="link"
             onClick={() => {
-              if (!step) exit(false);
+              if (!step || (step === 1 && correction)) exit(false);
               else {
                 edit(false);
                 move(step - 1);
@@ -557,6 +573,12 @@ export function Report({
             </button>
           )}
         </div>
+        {correction && (
+          <p className="hint">
+            {t("Уточнение заявки", "Арызды тактоо")} №{initial?.id.slice(0, 8)}{" "}
+            · {initial?.feedback}
+          </p>
+        )}
         {step === 0 ? (
           <>
             <h2>{t("Перед подачей заявки", "Арыз берерден мурун")}</h2>
@@ -665,7 +687,9 @@ export function Report({
           {busy
             ? "…"
             : step === 6
-              ? t("Отправить заявку", "Арызды жөнөтүү")
+              ? correction
+                ? t("Отправить уточнения", "Тактоолорду жөнөтүү")
+                : t("Отправить заявку", "Арызды жөнөтүү")
               : saved
                 ? t("Продолжить черновик", "Долбоорду улантуу")
                 : editing || step === 5

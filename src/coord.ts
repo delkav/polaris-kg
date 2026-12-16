@@ -51,6 +51,8 @@ function when(v?: string) {
     : "Дата неизвестна";
 }
 function label(e: Entry) {
+  if (e.action === "resubmit")
+    return "Заявка дополнена · Нужно уточнить → На проверке";
   if (e.action === "status") {
     const [transition, ...why] = e.body.split(" · ");
     return [
@@ -72,7 +74,10 @@ export function view(c: Case, entries: Entry[]) {
     related = entries.filter((e) => e.case_id === c.id);
   const logs = related.map((e) => ({
     at: when(e.created_at),
-    by: "Координатор · " + e.actor.slice(0, 8),
+    by:
+      e.action === "resubmit"
+        ? "Заявитель"
+        : "Координатор · " + e.actor.slice(0, 8),
     what: label(e),
     stamp: e.created_at,
   }));
@@ -117,6 +122,7 @@ export async function manage(
   row: Case,
   action: string,
   payload: Record<string, string>,
+  correction?: Partial<Case>,
 ) {
   const rev = row.revision || 0;
   if (db) {
@@ -134,7 +140,15 @@ export async function manage(
   if (!c || (c.revision || 0) !== rev)
     throw Error("Обновите список и откройте заявку заново.");
   let body = payload.body || "";
-  if (action === "status") {
+  if (action === "resubmit") {
+    if (!correction || c.status !== "clarify" || c.owner !== row.owner)
+      throw Error("Уточнение недоступно");
+    Object.assign(c, correction, {
+      status: "new",
+      feedback: null,
+      poster_text: null,
+    });
+  } else if (action === "status") {
     c.feedback = body;
     body = c.status + ">" + payload.status + (body ? " · " + body : "");
     c.status = payload.status;
@@ -163,4 +177,48 @@ export async function manage(
     localStorage.setItem("polaris1", prev);
     throw e;
   }
+}
+
+export async function resubmit(original: Case, data: Case) {
+  const revision = original.revision ?? 0;
+  const {
+    name,
+    age,
+    date,
+    district,
+    place,
+    description,
+    photo,
+    contact,
+    details,
+  } = data;
+  const fields = {
+    name,
+    age,
+    date,
+    district,
+    place,
+    description,
+    photo,
+    contact,
+    details,
+  };
+  if (db) {
+    const { error } = await db.rpc("polaris_resubmit", {
+      p_id: original.id,
+      p_revision: revision,
+      p_data: fields,
+    });
+    if (error) throw error;
+  } else {
+    await manage(original, "resubmit", {}, fields);
+  }
+  return {
+    ...original,
+    ...fields,
+    revision: revision + 1,
+    status: "new",
+    feedback: null,
+    poster_text: null,
+  };
 }

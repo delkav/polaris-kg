@@ -1,3 +1,4 @@
+import { resubmit } from "./coord";
 import Desk from "./Desk";
 import {
   Quick,
@@ -139,7 +140,8 @@ function App() {
       C(blank);
       I("");
       seed(undefined);
-      if (["item", "form", "quick", "sight"].includes(page)) go("profile");
+      if (["item", "correct", "form", "quick", "sight"].includes(page))
+        go("profile");
     }
   }, [uid]);
   const all = React.useMemo(() => examples(t), [ky]);
@@ -155,7 +157,32 @@ function App() {
       resume(p);
     } else go(p);
   }
+  const correcting =
+    page === "correct" &&
+    initial?.owner === uid &&
+    initial?.status === "clarify"
+      ? initial
+      : undefined;
+  const quickCorrection =
+    correcting?.details?.kind === "quick" ? correcting : undefined;
   async function send(c: Case) {
+    if (page === "correct") {
+      if (!correcting) throw Error("Откройте заявку заново");
+      const updated = await resubmit(correcting, c);
+      R((prev) =>
+        prev.map((row) =>
+          row.id === updated.id && (row.revision ?? 0) < updated.revision
+            ? updated
+            : row,
+        ),
+      );
+      seed(undefined);
+      go("cases");
+      M(
+        t("Уточнения отправлены на проверку", "Тактоолор текшерүүгө жөнөтүлдү"),
+      );
+      return;
+    }
     await save(c);
     R((prev) => [
       prev.find((row) => row.id === c.id) ?? c,
@@ -377,19 +404,26 @@ function App() {
         )}
         {page === "poster" && png && <Exports png={png} t={t} />}
         {page === "team" && <Team t={t} />}
-        {(page === "quick" || page === "sight") && (!db || uid) && (
-          <Quick
-            key={page + uid}
-            uid={uid}
-            t={t}
-            target={page === "sight" ? current : undefined}
-            send={send}
-            full={(draft) => {
-              seed(draft);
-              go("form");
-            }}
-          />
+        {quickCorrection && (
+          <button className="link" onClick={() => go("item")}>
+            {t("Назад", "Артка")}
+          </button>
         )}
+        {(page === "quick" || page === "sight" || quickCorrection) &&
+          (!db || uid) && (
+            <Quick
+              key={page + uid}
+              correction={quickCorrection}
+              uid={uid}
+              t={t}
+              target={page === "sight" ? current : undefined}
+              send={send}
+              full={(draft) => {
+                seed(draft);
+                go("form");
+              }}
+            />
+          )}
         {page === "sos" && (
           <>
             <h2>{t("Экстренная помощь", "Шашылыш жардам")}</h2>
@@ -405,25 +439,27 @@ function App() {
             </a>
           </>
         )}
-        {page === "form" && (!db || uid) && (
-          <Report
-            key={uid}
-            uid={uid}
-            t={t}
-            exit={(saved) => {
-              go("home");
-              if (saved)
-                M(
-                  t(
-                    "Черновик сохранён. Чтобы продолжить, откройте подробную анкету или исходную быструю заявку в разделе «Заявки».",
-                    "Долбоор сакталды. Улантуу үчүн «Арыздар» бөлүмүнө кириңиз.",
-                  ),
-                );
-            }}
-            initial={initial}
-            send={send}
-          />
-        )}
+        {(page === "form" || (correcting && !quickCorrection)) &&
+          (!db || uid) && (
+            <Report
+              key={uid}
+              uid={uid}
+              t={t}
+              exit={(saved) => {
+                go(correcting ? "item" : "home");
+                if (saved)
+                  M(
+                    t(
+                      "Черновик сохранён. Чтобы продолжить, откройте подробную анкету или исходную быструю заявку в разделе «Заявки».",
+                      "Долбоор сакталды. Улантуу үчүн «Арыздар» бөлүмүнө кириңиз.",
+                    ),
+                  );
+              }}
+              initial={initial}
+              correction={!!correcting}
+              send={send}
+            />
+          )}
         {page === "cases" && (
           <>
             <h2>
@@ -477,8 +513,27 @@ function App() {
                 {t("Контакт", "Байланыш")} · {selected.contact}
               </p>
             )}
+            {selected.status === "clarify" &&
+              selected.owner === uid &&
+              kind !== "sighting" && (
+                <>
+                  <p className="hint">
+                    {t("Ответ координатора", "Координатордун жообу")} ·{" "}
+                    {selected.feedback}
+                  </p>
+                  <button
+                    className="cta"
+                    onClick={() => {
+                      seed(selected);
+                      go("correct");
+                    }}
+                  >
+                    {t("Дополнить заявку", "Арызды толуктоо")}
+                  </button>
+                </>
+              )}
             {kind === "quick" &&
-              ["new", "clarify"].includes(selected.status) &&
+              selected.status === "new" &&
               selected.owner === uid &&
               !rows.some((c) => c.details?.parent === selected.id) && (
                 <button
@@ -522,12 +577,13 @@ function App() {
               </>
             )}
             <p>{statuses[selected.status]}</p>
-            {selected.feedback && (
-              <div className="hint">
-                {t("Ответ координатора", "Координатордун жообу")} ·{" "}
-                {selected.feedback}
-              </div>
-            )}
+            {selected.feedback &&
+              !(selected.status === "clarify" && selected.owner === uid) && (
+                <div className="hint">
+                  {t("Ответ координатора", "Координатордун жообу")} ·{" "}
+                  {selected.feedback}
+                </div>
+              )}
           </>
         )}
         {page === "profile" && (

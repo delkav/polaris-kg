@@ -227,6 +227,7 @@ export function PublicCase({
   );
 }
 export function Quick({
+  correction,
   t,
   target,
   send,
@@ -235,11 +236,12 @@ export function Quick({
 }: {
   t: Translate;
   target?: Case;
+  correction?: Case;
   uid: string;
   send: (c: Case) => Promise<void>;
   full: (draft: Case) => void;
 }) {
-  const [a, set] = useState({ ...blank, district: "" }),
+  const [a, set] = useState(correction ?? { ...blank, district: "" }),
     [review, show] = useState(false),
     [busy, B] = useState(false),
     [error, E] = useState("");
@@ -296,7 +298,7 @@ export function Quick({
         try {
           await send({
             ...a,
-            id: crypto.randomUUID(),
+            id: correction?.id ?? crypto.randomUUID(),
             owner: uid,
             name: target?.name || a.name.trim(),
             place: a.place.trim(),
@@ -318,6 +320,7 @@ export function Quick({
       }}
     >
       <fieldset disabled={busy}>
+        {correction && <p className="hint">{correction.feedback}</p>}
         <div className="progress">
           <i />
           <i className={review ? "done" : ""} />
@@ -469,7 +472,7 @@ export function Quick({
               : t("Проверить данные", "Маалыматты текшерүү")}
           <ArrowRight size={19} />
         </button>
-        {!sight && !review && (
+        {!correction && !sight && !review && (
           <button className="link" type="button" onClick={() => full(a)}>
             {t("Заполнить подробную анкету", "Толук арызды толтуруу")}
           </button>
