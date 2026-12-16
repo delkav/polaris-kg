@@ -3,13 +3,13 @@
 }
 :host {
   margin: 0;
-  --navy: #10243f;
-  --muted: #54647a;
+  --navy: #0b192c;
+  --muted: #344c65;
   --line: #e1e6ed;
-  --red: #be3524;
+  --red: #921f32;
   --rail: 239px;
-  background: #f4f6f9;
-  color: #14253c;
+  background: #f5f7fa;
+  color: #0b192c;
   font:
     15px/1.42 Arial,
     sans-serif;
@@ -115,7 +115,7 @@ aside {
   position: fixed;
   inset: 0 auto 0 0;
   width: var(--rail);
-  background: #10233e;
+  background: #0b192c;
   padding: 0 15px;
   color: #fff;
   display: flex;
@@ -132,15 +132,17 @@ aside {
   letter-spacing: -0.65px;
   gap: 6px;
 }
-.brand svg {
-  width: 29px;
-  height: 29px;
-  color: #ff775d;
-  stroke-width: 2.8;
-  margin-right: 5px;
+.brand .polarisWord {
+  display: inline-flex;
+  color: white;
+  align-items: center;
+  font: bold 30px Arial;
+  letter-spacing: -1px;
 }
-.brand span {
-  color: #ff896f;
+.brand .polarisWord svg {
+  width: 0.79em;
+  height: 0.79em;
+  margin: 0 1px;
 }
 .caption,
 .sub,
@@ -264,7 +266,7 @@ article {
   background: white;
   border-radius: 16px;
   border: 1px solid var(--line);
-  box-shadow: 0 2px 5px #14253c04;
+  box-shadow: 0 2px 5px #0b192c04;
 }
 .stats button {
   padding: 21px 16px;
@@ -568,7 +570,7 @@ button {
   padding: 0 18px;
 }
 .primary:hover {
-  background: #a82f20;
+  background: #72172a;
 }
 .danger {
   color: #ad291a;

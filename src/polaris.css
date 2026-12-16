@@ -1,0 +1,486 @@
+body {
+  --ink: #0b192c;
+  --soft: #344c65;
+  --red: #921f32;
+  --silver: #b9c4cf;
+  --arctic: #f5f7fa;
+  color: var(--ink);
+  background: #e8edf0;
+  font-family:
+    Inter,
+    -apple-system,
+    BlinkMacSystemFont,
+    "Segoe UI",
+    Arial,
+    sans-serif;
+}
+.polarisWord {
+  display: inline-flex;
+  align-items: center;
+  font:
+    bold 44px/1 Arial,
+    sans-serif;
+  letter-spacing: -1.4px;
+}
+.polarisWord svg {
+  width: 0.8em;
+  height: 0.8em;
+  margin: 0 0.02em;
+}
+.app .bar .polarisWord {
+  font-size: clamp(24px, 7vw, 30px);
+}
+.app,
+.gate {
+  background: var(--arctic);
+}
+.app header,
+.app .row,
+.app .feedFound,
+.app .feedEmpty,
+.app .feedSync button,
+.app .feedHeading button {
+  background: white;
+}
+.app .row {
+  padding: 15px 12px;
+  gap: 8px;
+  border: 1px solid #dce2e9;
+  border-radius: 12px;
+  margin: 8px 0;
+  overflow-wrap: anywhere;
+}
+.app .row em {
+  font-size: 13px;
+  flex: none;
+  color: var(--ink);
+  background: #e8edf1;
+  padding: 5px 9px;
+  border-radius: 12px;
+}
+.app .row em[data-status="clarify"],
+.app .row em[data-status="rejected"] {
+  background: #f4e3e6;
+  color: var(--red);
+}
+.app .row em[data-status="found"] {
+  background: #dff4ec;
+  color: #14624d;
+}
+.app nav .active,
+.app .link,
+.app .sub,
+.app .report progress {
+  color: var(--red);
+}
+.app input,
+.app select,
+.app textarea,
+.app .report progress {
+  accent-color: var(--red);
+  border-color: var(--silver);
+}
+.app .report .notice {
+  background: #f5e8eb;
+  border-color: var(--red);
+  color: #6d202e;
+}
+.app .stack,
+.app p,
+.app small {
+  color: var(--soft);
+}
+.app .cta,
+.app .cta.second {
+  background: var(--ink);
+  border-radius: 12px;
+}
+.app .foot .cta:first-child,
+.app .cta[href="tel:112"],
+.app .report button[type="submit"] {
+  background: var(--red);
+}
+.app .cta:disabled,
+.gate button:disabled {
+  cursor: default;
+  opacity: 0.58;
+}
+.gate {
+  margin: 0 auto;
+  max-width: 530px;
+  min-height: 100vh;
+  min-height: 100dvh;
+  display: flex;
+  flex-direction: column;
+  padding: calc(16px + env(safe-area-inset-top)) clamp(18px, 5vw, 28px)
+    calc(15px + env(safe-area-inset-bottom));
+  box-shadow: 0 0 48px #0b192c10;
+}
+.gate h1 {
+  font-size: clamp(25px, 6.9vw, 29px);
+  font-weight: 750;
+  line-height: 1.18;
+  letter-spacing: -0.85px;
+  margin: 0 0 13px;
+}
+.gate p {
+  color: var(--soft);
+  font-size: 16px;
+  line-height: 1.4;
+  margin: 0 0 21px;
+}
+.gateTop,
+.gateTop button,
+.gateTop a {
+  display: flex;
+  align-items: center;
+  gap: 11px;
+  font-size: 18px;
+  line-height: 1.2;
+}
+.gateTop {
+  justify-content: space-between;
+  margin-bottom: clamp(20px, 4vh, 40px);
+}
+.gateTop svg,
+.gateNote svg {
+  flex: none;
+}
+.gateTop .language,
+.gateTop a {
+  font-size: 14px;
+  min-height: 48px;
+  flex: none;
+}
+.gateTop .language {
+  color: var(--soft);
+}
+.gateTop a,
+.forgot {
+  color: var(--red);
+}
+.gateNote {
+  display: flex;
+  text-align: left;
+  gap: 10px;
+  color: var(--soft);
+  font-size: 14px;
+  line-height: 1.4;
+  border-radius: 12px;
+  background: #e9eef2;
+  padding: 14px;
+}
+.gateNote svg {
+  margin-top: 1px;
+}
+.gate form,
+.gate .gateFields {
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: none;
+}
+.gate .gateFields > .polarisWord {
+  margin: 0 0 26px;
+}
+.gate label {
+  display: block;
+  margin: 0 0 7px;
+  font-size: 14px;
+  line-height: 1.3;
+  font-weight: 650;
+  color: var(--ink);
+}
+.gate input:not([type="checkbox"]),
+.phoneField {
+  width: 100%;
+  margin: 0;
+  border-radius: 11px;
+  border: 1px solid var(--silver);
+  font-weight: 400;
+  line-height: 1.25;
+  font-size: 16px;
+  padding: 14px;
+  min-height: 52px;
+  background: white;
+  box-shadow: 0 2px 2px #0b192c03;
+  color: var(--ink);
+}
+.gate input::placeholder {
+  color: #5b6978;
+  opacity: 1;
+}
+.gate .gateFields > input:not([type="checkbox"]),
+.gate .phoneField {
+  margin: 0 0 21px;
+}
+.gate label input:not([type="checkbox"]) {
+  margin: 7px 0 20px;
+}
+.gate .phoneField {
+  display: flex;
+  align-items: center;
+  padding: 0 0 0 14px;
+  gap: 9px;
+}
+.gate .phoneField input:not([type="checkbox"]) {
+  border: none;
+  padding-left: 0;
+  min-height: 50px;
+}
+.gateMethod {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 5px;
+}
+.gateMethod button {
+  color: var(--red);
+  font-size: 14px;
+  margin: -18px 0 -11px;
+  text-align: right;
+}
+.gatePassword {
+  position: relative;
+}
+.gatePassword input:not([type="checkbox"]) {
+  padding-right: 52px;
+}
+.gatePassword button {
+  position: absolute;
+  right: 2px;
+  top: 2px;
+  display: grid;
+  place-items: center;
+  color: var(--soft);
+}
+.gate .consent {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  margin: 20px 0;
+  color: var(--soft);
+  font-size: 14px;
+  font-weight: 400;
+  cursor: pointer;
+}
+.gate input[type="checkbox"] {
+  width: 22px;
+  height: 22px;
+  flex: none;
+  margin: 0;
+  accent-color: var(--ink);
+}
+.gate .solid {
+  display: block;
+  width: 100%;
+  text-align: center;
+  min-height: 54px;
+  padding: 13px;
+  border-radius: 12px;
+  background: var(--ink);
+  color: white;
+  font-size: 16px;
+  font-weight: 650;
+  margin-top: 8px;
+}
+.gate .ruby {
+  background: var(--red);
+}
+.gate .forgot {
+  align-self: flex-start;
+  font-size: 14px;
+  margin: 4px 0 -4px;
+}
+.plain {
+  display: block;
+  width: 100%;
+  text-align: center;
+  font-size: 14px;
+  font-weight: 500;
+  padding: 8px 0;
+}
+.gateBottom {
+  margin-top: auto;
+  padding-top: 16px;
+}
+.gate .guest {
+  color: var(--soft);
+  font-weight: 600;
+}
+.gateSymbol {
+  border-radius: 50%;
+  width: 72px;
+  height: 72px;
+  margin: 0 auto 18px;
+  display: grid;
+  place-items: center;
+  background: #e8edf1;
+}
+.gateSymbol svg {
+  width: 30px;
+  height: 30px;
+}
+.pin {
+  display: grid;
+  position: relative;
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+  gap: clamp(5px, 2vw, 10px);
+  margin: 3px 0 10px;
+}
+.pin span {
+  background: white;
+  border: 1px solid var(--silver);
+  text-align: center;
+  display: grid;
+  place-items: center;
+  min-height: 54px;
+  border-radius: 10px;
+  font-size: 23px;
+  font-weight: 650;
+}
+.pin .current,
+.pin:focus-within .current {
+  border-color: var(--ink);
+  box-shadow: 0 0 0 1px var(--ink);
+}
+.pin input {
+  position: absolute;
+  opacity: 0;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  cursor: text;
+}
+.pin:focus-within {
+  outline: 2px solid var(--soft);
+  outline-offset: 4px;
+  border-radius: 10px;
+}
+.gate [role="alert"] {
+  padding: 12px;
+  color: #761a2a;
+  border-radius: 10px;
+  background: #f5e5e8;
+  margin: 12px 0;
+  font-size: 15px;
+}
+.welcome {
+  text-align: center;
+}
+.welcome .gateTop {
+  margin-bottom: clamp(12px, 4dvh, 50px);
+}
+.appIcon {
+  background: var(--ink);
+  width: clamp(88px, 13dvh, 118px);
+  aspect-ratio: 1;
+  display: grid;
+  place-items: center;
+  border-radius: 22%;
+  margin: 0 auto 22px;
+}
+.appIcon svg {
+  width: 74%;
+  height: 74%;
+}
+.welcome > .polarisWord {
+  margin: 0 auto clamp(32px, 6dvh, 70px);
+}
+.welcome p {
+  max-width: 365px;
+  margin: 0 auto clamp(20px, 4dvh, 44px);
+}
+.splash {
+  color: white;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+  background: var(--ink);
+}
+.splash > svg {
+  width: 78px;
+  height: 78px;
+  margin-bottom: 34px;
+}
+.splash p,
+.splash small {
+  color: #d1dae4;
+}
+.splash p {
+  margin-top: 20px;
+}
+.splash small {
+  font-size: 13px;
+  margin: 0;
+}
+.loadingBar {
+  height: 5px;
+  width: 126px;
+  overflow: hidden;
+  background: var(--soft);
+  border-radius: 6px;
+  margin: 38px 0 12px;
+}
+.loadingBar:before {
+  content: "";
+  display: block;
+  height: 100%;
+  background: var(--red);
+  animation: loadPolaris 0.85s ease-out;
+}
+@keyframes loadPolaris {
+  from {
+    width: 0;
+  }
+  to {
+    width: 100%;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .loadingBar:before {
+    animation: none;
+  }
+}
+@media (max-width: 370px) {
+  .gateTop button {
+    font-size: 16px;
+  }
+  .gateTop .language {
+    font-size: 13px;
+  }
+  .gateMethod button {
+    font-size: 13px;
+  }
+  .gateMethod label {
+    font-size: 13px;
+  }
+  .gate h1 {
+    font-size: 24px;
+  }
+}
+@media print {
+  .app.printable {
+    background: white;
+  }
+}
+.gate .pin span:not(.current) {
+  color: var(--soft);
+}
+.gate .pin span.current {
+  color: var(--silver);
+}
+.gate .gateFields > .solid {
+  margin-top: 12px;
+}
+.gate .gateFields > button:disabled {
+  color: var(--soft);
+  opacity: 1;
+}
+.gate .gateFields > .solid:disabled {
+  color: white;
+  opacity: 0.55;
+}

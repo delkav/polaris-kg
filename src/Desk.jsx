@@ -1,3 +1,4 @@
+import { Brand } from "./Brand";
 import { WitnessMap, verdict } from "./Witness";
 import leafletStyle from "leaflet/dist/leaflet.css?inline";
 import witnessStyle from "./witness.css?inline";
@@ -32,7 +33,6 @@ export default function Desk(props) {
   );
 }
 import {
-  Scan,
   Inbox,
   MapPin,
   MessageSquare,
@@ -677,8 +677,7 @@ function App({
       )}
       <aside className={menu ? "show" : ""}>
         <div className="brand">
-          <Scan />
-          POLARIS <span>KG</span>
+          <Brand light />
         </div>
         <div className="caption">Координация</div>
         {nav.map(([n, Icon, b], k) => (
@@ -770,7 +769,7 @@ function App({
                 }
               </p>
             </div>
-            <span className="demo">ДЕМО · V0.9</span>
+            <span className="demo">ДЕМО · V0.9.1</span>
           </div>
           {section === 0 && (
             <div className="stats">

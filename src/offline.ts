@@ -9,6 +9,7 @@ export const scope = url || "local";
 export const networkError = (e: any) =>
   /fetch|network|internet|load failed|timeout|abort/i.test(e?.message || "");
 export function useNetwork() {
+  const [sms, allowSms] = useState<boolean>();
   const [online, set] = useState(navigator.onLine),
     [checking, check] = useState(false),
     [restored, notify] = useState(false);
@@ -35,8 +36,15 @@ export function useNetwork() {
         cache: "no-store",
         signal: controller.signal,
       });
-      if (n === seq.current)
-        change(res.ok && !!res.headers.get("content-type")?.includes("json"));
+      const settings =
+        res.ok && res.headers.get("content-type")?.includes("json")
+          ? await res.json()
+          : null;
+      if (n === seq.current) {
+        change(!!settings);
+        if (typeof settings?.external?.phone === "boolean")
+          allowSms(settings.external.phone);
+      }
     } catch {
       if (n === seq.current) change(false);
     } finally {
@@ -78,7 +86,7 @@ export function useNetwork() {
       return () => clearTimeout(h);
     }
   }, [restored]);
-  return { online, checking, retry, restored };
+  return { online, checking, retry, restored, sms };
 }
 export function markDown() {
   dispatchEvent(new Event("polaris-down"));

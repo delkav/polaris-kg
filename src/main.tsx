@@ -33,7 +33,6 @@ import {
   UserRound,
   Phone,
   ChevronLeft,
-  Scan,
   SlidersHorizontal,
 } from "lucide-react";
 import { db, blank, districts, getCases, save, type Case } from "./data";
@@ -41,6 +40,9 @@ import { poster } from "./output";
 import { MapView } from "./Map";
 import "./style.css";
 import "./mobile.css";
+import { Auth, Splash } from "./Auth";
+import { Brand } from "./Brand";
+import "./polaris.css";
 function App() {
   const [desk, setDesk] = useState(false),
     [page, P] = useState("home"),
@@ -54,7 +56,11 @@ function App() {
     [png, I] = useState(""),
     [district, F] = useState(""),
     [filters, H] = useState(false),
-    [showPassword, reveal] = useState(false),
+    [loading, setLoading] = useState(true),
+    [intro, setIntro] = useState(
+      () => !!db && !localStorage.getItem("polaris-intro"),
+    ),
+    [recover, setRecover] = useState(false),
     [radius, setRadius] = useState(1),
     [initial, seed] = useState<Case>(),
     [afterLogin, resume] = useState(""),
@@ -111,8 +117,16 @@ function App() {
     approved: t("Одобрено", "Бекитилди"),
     closed: t("Завершено", "Жабылды"),
   };
+  function language() {
+    localStorage.lang = ky ? "ru" : "ky";
+    K(!ky);
+  }
   function go(p: string) {
-    reveal(false);
+    if (intro) {
+      localStorage.setItem("polaris-intro", "seen");
+      setIntro(false);
+    }
+    setRecover(false);
     resume("");
     P(p);
     M("");
@@ -136,9 +150,15 @@ function App() {
   }
   useEffect(() => {
     if (!db) return;
-    const { data } = db.auth.onAuthStateChange((_, session) => {
+    const { data } = db.auth.onAuthStateChange((event, session) => {
+      if (event === "PASSWORD_RECOVERY") {
+        setRecover(true);
+        P("auth");
+        setIntro(false);
+      }
+      if (session && event === "INITIAL_SESSION") setIntro(false);
+      if (!session && event === "SIGNED_OUT") setRecover(false);
       U(session?.user.id || "");
-      reveal(false);
     });
     return () => data.subscription.unsubscribe();
   }, []);
@@ -187,6 +207,13 @@ function App() {
       if (["item", "correct", "form", "sight"].includes(page)) go("profile");
     }
   }, [uid]);
+  useEffect(() => {
+    const h = setTimeout(
+      () => setLoading(false),
+      window.matchMedia("(prefers-reduced-motion: reduce)").matches ? 0 : 850,
+    );
+    return () => clearTimeout(h);
+  }, []);
   const autoOpened = React.useRef("");
   useEffect(() => {
     autoOpened.current = "";
@@ -265,7 +292,7 @@ function App() {
   const kind = selected.details?.kind;
   function requireLogin(p: string) {
     if (db && !uid) {
-      go("profile");
+      go("auth");
       resume(p);
     } else go(p);
   }
@@ -333,6 +360,32 @@ function App() {
   }
   const home = page === "home",
     map = page === "map";
+  if (loading) return <Splash t={t} />;
+  if (
+    db &&
+    (recover || intro || page === "auth" || (page === "profile" && !uid))
+  )
+    return (
+      <Auth
+        key={recover ? "recovery" : "access"}
+        start={recover ? "update" : intro ? "welcome" : "login"}
+        t={t}
+        online={net.online}
+        sms={net.sms}
+        retry={net.retry}
+        toggle={language}
+        done={() => go(afterLogin || "home")}
+        exit={() =>
+          go(
+            afterLogin === "sight" && current
+              ? "public"
+              : afterLogin === "cases"
+                ? "cases"
+                : "home",
+          )
+        }
+      />
+    );
   if (desk && staff && (!db || uid))
     return (
       <Desk
@@ -360,9 +413,7 @@ function App() {
     <div className={"app" + (png ? " printable" : "")} lang={ky ? "ky" : "ru"}>
       <header>
         <div className="bar">
-          <b>
-            <Scan size={27} /> POLARIS KG
-          </b>
+          <Brand />
           <button
             className="emergency"
             aria-label={t("Экстренная помощь 112", "Шашылыш жардам 112")}
@@ -371,14 +422,7 @@ function App() {
             <Phone size={16} />
             112
           </button>
-          <button
-            onClick={() => {
-              localStorage.lang = ky ? "ru" : "ky";
-              K(!ky);
-            }}
-          >
-            {ky ? "KY / ru" : "RU / ky"}
-          </button>
+          <button onClick={language}>{ky ? "KY / ru" : "RU / ky"}</button>
         </div>
       </header>
       <main>
@@ -767,7 +811,7 @@ function App() {
                 : t("Мои заявки", "Менин арыздарым")}
             </h2>
             {db && !uid && (
-              <button className="link" onClick={() => go("profile")}>
+              <button className="link" onClick={() => requireLogin("cases")}>
                 {t(
                   "Войдите, чтобы увидеть свои заявки",
                   "Арыздарыңызды көрүү үчүн кириңиз",
@@ -857,7 +901,7 @@ function App() {
               .map((c) => (
                 <button key={c.id} className="row" onClick={() => open(c)}>
                   {title(c)}{" "}
-                  <em>
+                  <em data-status={c.status}>
                     {c.details?.kind === "sighting"
                       ? verdict(c, t)
                       : statuses[c.status]}
@@ -999,28 +1043,31 @@ function App() {
         {page === "profile" && (
           <>
             <h2>{t("Профиль", "Профиль")}</h2>
-            <p>
-              {db
-                ? "Supabase"
-                : t(
+            {!db ? (
+              <>
+                <p>
+                  {t(
                     "Локальное демо · без синхронизации",
                     "Жергиликтүү демо · синхрондоштуруу жок",
                   )}
-            </p>
-            {!db ? (
-              <button
-                className="cta"
-                onClick={() => {
-                  S(!staff);
-                  setDesk(!staff);
-                  go("cases");
-                }}
-              >
-                {staff
-                  ? t("Вернуться к роли заявителя", "Арыз ээсине кайтуу")
-                  : t("Стать координатором · демо", "Координатор болуу · демо")}
-              </button>
-            ) : uid ? (
+                </p>
+                <button
+                  className="cta"
+                  onClick={() => {
+                    S(!staff);
+                    setDesk(!staff);
+                    go("cases");
+                  }}
+                >
+                  {staff
+                    ? t("Вернуться к роли заявителя", "Арыз ээсине кайтуу")
+                    : t(
+                        "Стать координатором · демо",
+                        "Координатор болуу · демо",
+                      )}
+                </button>
+              </>
+            ) : (
               <>
                 <p>
                   {staff
@@ -1047,80 +1094,6 @@ function App() {
                   {t("Выйти", "Чыгуу")}
                 </button>
               </>
-            ) : (
-              <>
-                <p>
-                  {t(
-                    "Для заявки войдите в тестовый аккаунт",
-                    "Арыз берүү үчүн кириңиз",
-                  )}
-                </p>
-                <form
-                  onSubmit={(event) => {
-                    event.preventDefault();
-                    const fields = new FormData(event.currentTarget);
-                    const email = String(fields.get("email") || "").trim();
-                    const password = String(fields.get("password") || "");
-                    run(async () => {
-                      const { error } = await db!.auth.signInWithPassword({
-                        email,
-                        password,
-                      });
-                      if (error) {
-                        reveal(false);
-                        if (error.code === "invalid_credentials")
-                          throw Error(
-                            t(
-                              "Проверьте почту и пароль. Если браузер заполнил их сам, проверьте выбранный аккаунт.",
-                              "Почтаны жана сырсөздү текшериңиз.",
-                            ),
-                          );
-                        throw error;
-                      }
-                      go(afterLogin || "home");
-                    });
-                  }}
-                >
-                  <label>
-                    Email
-                    <input
-                      type="email"
-                      name="email"
-                      placeholder="Email"
-                      autoComplete="username"
-                      required
-                      autoCapitalize="none"
-                      spellCheck={false}
-                    />
-                  </label>
-                  <label>
-                    {t("Пароль", "Сырсөз")}
-                    <input
-                      type={showPassword ? "text" : "password"}
-                      name="password"
-                      autoComplete="current-password"
-                      required
-                      autoCapitalize="none"
-                      spellCheck={false}
-                    />
-                  </label>
-                  <label>
-                    <input
-                      type="checkbox"
-                      checked={showPassword}
-                      onChange={(e) => reveal(e.target.checked)}
-                    />{" "}
-                    {t("Показать пароль", "Сырсөздү көрсөтүү")}
-                  </label>
-                  <button
-                    type="submit"
-                    disabled={busy || !net.online}
-                    className="cta"
-                  >
-                    {busy ? "…" : t("Войти", "Кирүү")}
-                  </button>
-                </form>
-              </>
             )}
           </>
         )}
@@ -1136,7 +1109,7 @@ function App() {
                 aria-current={
                   p === page || (p === "home" && map) ? "page" : undefined
                 }
-                onClick={() => go(p)}
+                onClick={() => go(p === "profile" && db && !uid ? "auth" : p)}
               >
                 <Icon size={22} />
                 {
