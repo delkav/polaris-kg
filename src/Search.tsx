@@ -1,3 +1,4 @@
+import { scope } from "./offline";
 import React, { useState, useRef } from "react";
 import {
   Clock3,
@@ -241,10 +242,42 @@ export function Quick({
   send: (c: Case) => Promise<void>;
   full: (draft: Case) => void;
 }) {
-  const [a, set] = useState(correction ?? { ...blank, district: "" }),
+  const draftKey = [
+    "polaris:short",
+    scope,
+    uid || "demo",
+    target?.id || "quick",
+    correction?.id,
+    correction?.revision,
+  ].join(":");
+  const [original] = useState<Case>(
+    () => correction ?? { ...blank, district: "" },
+  );
+  const [a, set] = useState<Case>(() => {
+      try {
+        return JSON.parse(localStorage.getItem(draftKey) || "null") || original;
+      } catch {
+        return original;
+      }
+    }),
     [review, show] = useState(false),
     [busy, B] = useState(false),
     [error, E] = useState("");
+  const [draftStatus, record] = useState("");
+  React.useEffect(() => {
+    if (a === original) return;
+    try {
+      localStorage.setItem(draftKey, JSON.stringify(a));
+      record(t("Черновик сохранён на устройстве", "Долбоор түзмөктө сакталды"));
+    } catch {
+      record(
+        t(
+          "Черновик не сохранён. Проверьте свободное место.",
+          "Долбоор сакталган жок. Бош орунду текшериңиз.",
+        ),
+      );
+    }
+  }, [a, draftKey]);
   function edit(k: keyof Case, v: string) {
     set((prev) => ({ ...prev, [k]: v }));
   }
@@ -312,6 +345,9 @@ export function Quick({
               police: sight ? "" : "yes",
             },
           });
+          try {
+            localStorage.removeItem(draftKey);
+          } catch {}
         } catch (ex: any) {
           E(ex.message);
         } finally {
@@ -320,6 +356,32 @@ export function Quick({
       }}
     >
       <fieldset disabled={busy}>
+        {!review && !draftStatus && (
+          <small className="localhint">
+            {t(
+              "Черновик автоматически сохраняется в этом браузере.",
+              "Долбоор ушул браузерде автоматтык сакталат.",
+            )}
+          </small>
+        )}
+        {draftStatus && (
+          <small className="localhint">
+            {draftStatus} ·{" "}
+            <button
+              type="button"
+              onClick={() => {
+                if (confirm(t("Удалить черновик?", "Долбоорду өчүрөсүзбү?"))) {
+                  localStorage.removeItem(draftKey);
+                  set(original);
+                  record("");
+                  move(false);
+                }
+              }}
+            >
+              {t("Удалить черновик", "Долбоорду өчүрүү")}
+            </button>
+          </small>
+        )}
         {correction && <p className="hint">{correction.feedback}</p>}
         <div className="progress">
           <i />
@@ -464,6 +526,14 @@ export function Quick({
           </>
         )}
         {error && <p role="alert">{error}</p>}
+        {review && uid && (
+          <small className="localhint">
+            {t(
+              "При потере сети заявка останется в очереди на этом устройстве и отправится при восстановлении связи.",
+              "Байланыш үзүлсө, арыз түзмөктөгү кезекте сакталып, байланыш келгенде жөнөтүлөт.",
+            )}
+          </small>
+        )}
         <button className="cta" type="submit">
           {busy
             ? "…"

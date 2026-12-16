@@ -1,3 +1,7 @@
+import { useNetwork, useOutbox, markDown, networkError } from "./offline";
+import { WifiOff, CloudCheck, Clock3 } from "lucide-react";
+import "./connection.css";
+declare const __DEMO_BUILD__: number;
 import { resubmit } from "./coord";
 import Desk from "./Desk";
 import {
@@ -48,6 +52,40 @@ function App() {
     [back, A] = useState("home");
   const t = (ru: string, k: string) => (ky ? k : ru);
   const admin = staff;
+  const net = useNetwork();
+  const [refreshId, bump] = useState(0);
+  const queue = useOutbox(uid, net.online, t, () => bump((n) => n + 1));
+  const [syncError, syncFail] = useState(false);
+  const disconnected = t("Нет связи с сервером", "Сервер менен байланыш жок");
+  useEffect(() => {
+    if (net.restored)
+      M((old) =>
+        old === "Нет связи с сервером" || old === "Сервер менен байланыш жок"
+          ? ""
+          : old,
+      );
+  }, [net.restored]);
+  useEffect(() => {
+    if (!uid || !db || !net.online) return;
+    let live = true;
+    getCases()
+      .then((data) => {
+        if (live) {
+          R(data);
+          syncFail(false);
+        }
+      })
+      .catch((e) => {
+        if (live) {
+          syncFail(true);
+          if (networkError(e)) markDown();
+          else M(e.message);
+        }
+      });
+    return () => {
+      live = false;
+    };
+  }, [uid, refreshId, net.online]);
   useEffect(() => {
     const latest = rows.find((r) => r.id === selected.id);
     if (page === "item" && latest && latest !== selected) {
@@ -79,7 +117,10 @@ function App() {
     try {
       await fn();
     } catch (e: any) {
-      M(e.message || "Ошибка");
+      if (networkError(e)) {
+        markDown();
+        M(disconnected);
+      } else M(e.message || "Ошибка");
     } finally {
       B(false);
     }
@@ -106,21 +147,15 @@ function App() {
         .then((r) => {
           if (live) R(r);
         })
-        .catch((e) => M(e.message));
-    refresh();
-    const client = db;
-    if (client) {
-      client
-        .from("polaris_staff")
-        .select("id")
-        .eq("id", uid)
-        .maybeSingle()
-        .then(({ data }) => {
+        .catch((e) => {
           if (live) {
-            S(!!data);
-            setDesk(!!data);
+            if (networkError(e)) markDown();
+            else M(e.message);
           }
         });
+    if (!db) refresh();
+    const client = db;
+    if (client) {
       const channel = client
         .channel("cases")
         .on(
@@ -144,6 +179,33 @@ function App() {
         go("profile");
     }
   }, [uid]);
+  const autoOpened = React.useRef("");
+  useEffect(() => {
+    autoOpened.current = "";
+  }, [uid]);
+  useEffect(() => {
+    if (!db || !uid || !net.online) return;
+    let live = true;
+    db.from("polaris_staff")
+      .select("id")
+      .eq("id", uid)
+      .maybeSingle()
+      .then(({ data, error }) => {
+        if (!live) return;
+        if (error) {
+          if (networkError(error)) markDown();
+          return;
+        }
+        S(!!data);
+        if (data && autoOpened.current !== uid) {
+          autoOpened.current = uid;
+          setDesk(true);
+        }
+      });
+    return () => {
+      live = false;
+    };
+  }, [uid, net.online]);
   const all = React.useMemo(() => examples(t), [ky]);
   const samples = React.useMemo(
     () => all.filter((c) => c.status === "approved"),
@@ -166,6 +228,17 @@ function App() {
   const quickCorrection =
     correcting?.details?.kind === "quick" ? correcting : undefined;
   async function send(c: Case) {
+    if (db) {
+      if (page === "correct" && !correcting)
+        throw Error("Откройте заявку заново");
+      await queue.enqueue(
+        c,
+        correcting ? (correcting.revision ?? 0) : undefined,
+      );
+      seed(undefined);
+      go("cases");
+      return;
+    }
     if (page === "correct") {
       if (!correcting) throw Error("Откройте заявку заново");
       const updated = await resubmit(correcting, c);
@@ -216,7 +289,10 @@ function App() {
         key={uid}
         cases={rows}
         uid={uid}
-        problem={msg}
+        offline={!net.online}
+        retry={net.retry}
+        restored={net.restored}
+        problem={networkError({ message: msg }) ? disconnected : msg}
         exit={() => {
           setDesk(false);
           go("profile");
@@ -254,6 +330,52 @@ function App() {
         </div>
       </header>
       <main>
+        {!net.online ? (
+          <section role="status" className="connection">
+            <strong>
+              <WifiOff size={20} />
+              {navigator.onLine
+                ? disconnected
+                : t("Нет подключения к интернету", "Интернет байланышы жок")}
+            </strong>
+            <p>
+              {uid || !db
+                ? t(
+                    "Черновики сохраняются на устройстве. Данные могут устареть.",
+                    "Долбоорлор түзмөктө сакталат. Маалымат эскириши мүмкүн.",
+                  )
+                : t(
+                    "Для входа нужна сеть. Доступны демо-ориентировки и раздел 112.",
+                    "Кирүү үчүн интернет керек. Демо маалымат жана 112 жеткиликтүү.",
+                  )}
+            </p>
+            <button disabled={net.checking} onClick={net.retry}>
+              {net.checking
+                ? t("Проверяем…", "Текшерүү…")
+                : t("Повторить подключение", "Кайра туташуу")}
+            </button>
+          </section>
+        ) : (
+          net.restored && (
+            <section role="status" className="connection good">
+              <strong>
+                <CloudCheck />
+                {t("Связь восстановлена", "Байланыш калыбына келди")}
+              </strong>
+            </section>
+          )
+        )}
+        {uid && queue.items.length > 0 && page !== "cases" && (
+          <button className="link" onClick={() => go("cases")}>
+            <Clock3 size={18} />
+            {t("В очереди", "Кезекте")} · {queue.items.length}
+          </button>
+        )}
+        {uid && queue.notice && page === "cases" && (
+          <p role="status" className="hint">
+            {queue.notice}
+          </p>
+        )}
         {staff && (
           <button
             className="cta second"
@@ -359,7 +481,17 @@ function App() {
                     )}
                   </small>
                 )}
+                {!net.online && (
+                  <p className="hint">
+                    {t(
+                      "Без сети видны границы районов. Улицы могут не загрузиться.",
+                      "Райондордун чектери көрүнөт. Көчөлөр жүктөлбөшү мүмкүн.",
+                    )}
+                  </p>
+                )}
                 <MapView
+                  key={String(net.online)}
+                  offline={!net.online}
                   rows={samples}
                   ky={ky}
                   district={district}
@@ -368,6 +500,13 @@ function App() {
                 />
               </>
             )}
+            <small className="localhint">
+              {t("Демо-ориентировки · версия от ", "Демо маалымат · версия ")}
+              {new Date(__DEMO_BUILD__).toLocaleString(ky ? "ky-KG" : "ru-RU", {
+                dateStyle: "short",
+                timeStyle: "short",
+              })}
+            </small>
             <div className="stack">
               {active.map((c) => (
                 <Card key={c.id} c={c} t={t} open={open} />
@@ -433,6 +572,12 @@ function App() {
                 "Номер терүү ачылат. Сыноо үчүн чалбаңыз.",
               )}
             </p>
+            <p>
+              {t(
+                "Без интернета можно записать время, место, одежду и приметы. Проверьте статус заявки в разделе «Заявки» после восстановления связи. Очередь не вызывает экстренные службы.",
+                "Убакытты, жерди, кийимин жана белгилерин жазып коюңуз. Байланыш келгенде «Арыздар» бөлүмүн текшериңиз. Кезек шашылыш кызматтарды чакырбайт.",
+              )}
+            </p>
             <a className="cta" href="tel:112">
               <Phone />
               112
@@ -467,7 +612,14 @@ function App() {
                 ? t("Все заявки", "Бардык арыздар")
                 : t("Мои заявки", "Менин арыздарым")}
             </h2>
-            <p>{db ? "Supabase" : t("На этом устройстве", "Бул түзмөктө")}</p>
+            {db && !uid && (
+              <button className="link" onClick={() => go("profile")}>
+                {t(
+                  "Войдите, чтобы увидеть свои заявки",
+                  "Арыздарыңызды көрүү үчүн кириңиз",
+                )}
+              </button>
+            )}
             <button
               className="cta second"
               onClick={() => {
@@ -477,15 +629,83 @@ function App() {
             >
               {t("Подробная анкета", "Толук арыз")}
             </button>
-            {!rows.length && <p>{t("Пока нет заявок", "Арыздар жок")}</p>}
-            {rows.map((c) => (
-              <button key={c.id} className="row" onClick={() => open(c)}>
-                {title(c)} <em>{statuses[c.status]}</em>
-              </button>
-            ))}
+            {queue.items.length > 0 && (
+              <section className="outbox" aria-live="polite">
+                <strong>
+                  <Clock3 size={20} />
+                  {t("В очереди", "Кезекте")} · {queue.items.length}
+                </strong>
+                <p>
+                  {t(
+                    "Получение не подтверждено. При появлении сети приложение повторит отправку, пока оно открыто и вы в этом аккаунте.",
+                    "Кабыл алуу ырастала элек. Интернет болгондо ушул аккаунтта тиркеме ачык болсо, кайра жөнөтүлөт.",
+                  )}
+                </p>
+                {queue.items.map((job) => (
+                  <article key={job.id}>
+                    <b>{title(job.data)}</b>
+                    <p>
+                      №{job.id.slice(0, 8)} ·{" "}
+                      {new Date(job.created).toLocaleString(
+                        ky ? "ky-KG" : "ru-RU",
+                        { dateStyle: "short", timeStyle: "short" },
+                      )}
+                    </p>
+                    {job.blocked && (
+                      <p className="problem">
+                        {t(
+                          "Автоотправка остановлена. Проверьте статус и данные заявки перед повтором.",
+                          "Автоматтык жөнөтүү токтоду. Арызды текшериңиз.",
+                        )}
+                      </p>
+                    )}
+                    <button
+                      disabled={queue.sending}
+                      onClick={() => queue.cancel(job)}
+                    >
+                      {t("Убрать из очереди", "Кезектен алып салуу")}
+                    </button>
+                  </article>
+                ))}
+                <button
+                  disabled={!net.online || queue.sending}
+                  onClick={() => queue.flush(true)}
+                >
+                  {queue.sending
+                    ? t("Проверяем…", "Текшерүү…")
+                    : t("Повторить отправку", "Кайра жөнөтүү")}
+                </button>
+              </section>
+            )}
+            {db && uid && (!net.online || syncError) && (
+              <p>{t("Список не обновлён", "Тизме жаңырган жок")}</p>
+            )}
+            {!rows.length &&
+              !queue.items.length &&
+              net.online &&
+              !syncError &&
+              (!db || uid) && <p>{t("Пока нет заявок", "Арыздар жок")}</p>}
+            {rows
+              .filter(
+                (c) =>
+                  !queue.items.some(
+                    (j) => j.id === c.id && j.revision === undefined,
+                  ),
+              )
+              .map((c) => (
+                <button key={c.id} className="row" onClick={() => open(c)}>
+                  {title(c)} <em>{statuses[c.status]}</em>
+                </button>
+              ))}
             <button
               className="link"
-              onClick={() => run(async () => R(await getCases()))}
+              onClick={() =>
+                db
+                  ? net.online
+                    ? bump((n) => n + 1)
+                    : void net.retry()
+                  : run(async () => R(await getCases()))
+              }
             >
               {t("Обновить", "Жаңылоо")}
             </button>
@@ -514,6 +734,7 @@ function App() {
               </p>
             )}
             {selected.status === "clarify" &&
+              !queue.items.some((j) => j.id === selected.id) &&
               selected.owner === uid &&
               kind !== "sighting" && (
                 <>
@@ -617,6 +838,12 @@ function App() {
                     ? t("Координатор", "Координатор")
                     : t("Заявитель", "Арыз ээси")}
                 </p>
+                <small className="localhint">
+                  {t(
+                    "На этом устройстве остаются черновики и очередь. После выхода отправка продолжится при следующем входе в этот аккаунт.",
+                    "Долбоорлор жана кезек бул түзмөктө калат. Кайра киргенде жөнөтүү уланат.",
+                  )}
+                </small>
                 <button
                   className="cta"
                   onClick={() =>
@@ -696,7 +923,11 @@ function App() {
                     />{" "}
                     {t("Показать пароль", "Сырсөздү көрсөтүү")}
                   </label>
-                  <button type="submit" disabled={busy} className="cta">
+                  <button
+                    type="submit"
+                    disabled={busy || !net.online}
+                    className="cta"
+                  >
                     {busy ? "…" : t("Войти", "Кирүү")}
                   </button>
                 </form>
@@ -731,5 +962,15 @@ function App() {
       )}
     </div>
   );
+}
+if (
+  import.meta.env.PROD &&
+  "serviceWorker" in navigator &&
+  location.protocol !== "file:" &&
+  !(window as any).Capacitor?.isNativePlatform?.()
+) {
+  navigator.serviceWorker
+    .register("/sw.js")
+    .catch(() => console.warn("Offline cache unavailable"));
 }
 createRoot(document.getElementById("root")!).render(<App />);

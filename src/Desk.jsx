@@ -1,3 +1,4 @@
+import { markDown, networkError } from "./offline";
 import React, { useState as use, useRef, useEffect } from "react";
 import { createPortal } from "react-dom";
 import { db, districts, resize } from "./data";
@@ -82,8 +83,9 @@ const auto = (r) =>
     r.height && "Рост " + r.height + " см",
     // The questionnaire summary already starts with the height, if supplied.
     r.height
-      ? r.desc.replace(/^(?:Рост\s+)?(\d{1,3})\s*см(?:,\s*|$)/i, (prefix, cm) =>
-          cm === String(r.height) ? "" : prefix,
+      ? r.desc.replace(
+          /^(?:Рост\s+)?(\d{1,3})\s*см(?:,\s*|$)/i,
+          (prefix, cm) => (cm === String(r.height) ? "" : prefix),
         )
       : r.desc,
   ]
@@ -302,7 +304,7 @@ function FormEdit({ r, save, close }) {
     </form>
   );
 }
-function App({ cases, uid, exit, reload, problem }) {
+function App({ cases, uid, exit, reload, problem, offline, restored, retry }) {
   const [log, J] = use([]),
     [error, fail] = use(""),
     [busy, W] = use(false),
@@ -388,6 +390,10 @@ function App({ cases, uid, exit, reload, problem }) {
     P("");
   }
   async function update(x, what, patch) {
+    if (offline) {
+      fail("Нет связи. Изменения не отправлены.");
+      return false;
+    }
     if (locked.current) return false;
     if (x.id === id && version !== (x.raw.revision || 0)) {
       fail("Карточка изменилась. Закройте её и откройте заново.");
@@ -438,7 +444,12 @@ function App({ cases, uid, exit, reload, problem }) {
       }
       return true;
     } catch (e) {
-      fail(e.message || "Ошибка записи");
+      if (networkError(e)) {
+        markDown();
+        fail(
+          "Связь прервалась. После подключения обновите карточку и проверьте историю.",
+        );
+      } else fail(e.message || "Ошибка записи");
       return false;
     } finally {
       W(false);
@@ -612,6 +623,14 @@ function App({ cases, uid, exit, reload, problem }) {
           </div>
         </header>
         <article>
+          {offline ? (
+            <p role="alert">
+              Нет связи. Данные могут устареть.{" "}
+              <button onClick={retry}>Повторить подключение</button>
+            </p>
+          ) : (
+            restored && <p role="status">Связь восстановлена</p>
+          )}
           {(problem || error) && <p role="alert">{error || problem}</p>}
           <div className="between title">
             <div>

@@ -4,6 +4,7 @@ import "leaflet/dist/leaflet.css";
 import { districts, type Case } from "./data";
 import boundaries from "./districts.json";
 type Props = {
+  offline?: boolean;
   rows: Case[];
   radius?: number;
   ky: boolean;
@@ -11,7 +12,14 @@ type Props = {
   choose: (name: string) => void;
 };
 const colors = ["#365575", "#4a7468", "#815e83", "#937034"];
-export function MapView({ rows, ky, district, choose, radius }: Props) {
+export function MapView({
+  offline,
+  rows,
+  ky,
+  district,
+  choose,
+  radius,
+}: Props) {
   const ref = useRef<HTMLDivElement>(null);
   const instance = useRef<L.Map | null>(null);
   useEffect(() => {
@@ -22,11 +30,12 @@ export function MapView({ rows, ky, district, choose, radius }: Props) {
     });
     instance.current = map;
     L.control.attribution({ prefix: false }).addTo(map);
-    L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png", {
-      attribution:
-        '© <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a>',
-      maxZoom: 18,
-    }).addTo(map);
+    if (!offline)
+      L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png", {
+        attribution:
+          '© <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a>',
+        maxZoom: 18,
+      }).addTo(map);
     const observer = new ResizeObserver(() => map.invalidateSize());
     observer.observe(ref.current!);
     return () => {

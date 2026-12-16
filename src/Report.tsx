@@ -164,6 +164,23 @@ export function Report({
     [busy, wait] = useState(false),
     [error, fail] = useState(""),
     [editing, edit] = useState(false);
+  const [auto, stored] = useState<null | boolean>(null);
+  React.useEffect(() => {
+    if (
+      saved ||
+      !step ||
+      (!correction &&
+        step === 1 &&
+        Object.keys(a).every((k) => ["city", "police", "rules"].includes(k)))
+    )
+      return;
+    try {
+      localStorage.setItem(key, JSON.stringify({ a, step, version: 4 }));
+      stored(true);
+    } catch {
+      stored(false);
+    }
+  }, [a, step, key, saved]);
   const sections = steps(t);
   function move(n: number) {
     go(n);
@@ -262,7 +279,9 @@ export function Report({
         contact: a.contact,
         details,
       });
-      localStorage.removeItem(key);
+      try {
+        localStorage.removeItem(key);
+      } catch {}
     } catch (e: any) {
       fail(
         e.message?.includes("details")
@@ -573,6 +592,19 @@ export function Report({
             </button>
           )}
         </div>
+        {auto !== null && step > 0 && (
+          <small className={auto ? "localhint" : "draftwarning"}>
+            {auto
+              ? t(
+                  "Черновик сохранён на устройстве",
+                  "Долбоор түзмөктө сакталды",
+                )
+              : t(
+                  "Черновик не сохранён. Проверьте свободное место.",
+                  "Долбоор сакталган жок. Бош орунду текшериңиз.",
+                )}
+          </small>
+        )}
         {correction && (
           <p className="hint">
             {t("Уточнение заявки", "Арызды тактоо")} №{initial?.id.slice(0, 8)}{" "}
@@ -683,6 +715,14 @@ export function Report({
           </>
         )}
         {error && <p role="alert">{error}</p>}
+        {step === 6 && uid && (
+          <small className="localhint">
+            {t(
+              "Без сети заявка сохранится в очереди и отправится при восстановлении связи.",
+              "Интернетсиз арыз кезекте сакталып, байланыш келгенде жөнөтүлөт.",
+            )}
+          </small>
+        )}
         <button className="cta" type="submit">
           {busy
             ? "…"
