@@ -1,0 +1,81 @@
+.wPrivacy,
+.wCoords,
+.wToggle,
+.wPoint button {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+}
+.wPrivacy {
+  background: #eaf4f6;
+  color: #124f59;
+  padding: 13px 15px;
+  border-radius: 14px;
+  font-size: 14px;
+  line-height: 1.5;
+  margin: 14px 0;
+  align-items: flex-start;
+}
+.wPrivacy svg,
+.wCoords svg {
+  flex: none;
+}
+.wMap {
+  height: 268px;
+  width: 100%;
+  min-width: 0;
+  border-radius: 14px;
+  background: #e2eaf0;
+  isolation: isolate;
+  z-index: 0;
+  overflow: hidden;
+}
+.wMap .leaflet-bar a {
+  width: 48px;
+  height: 48px;
+  line-height: 48px;
+}
+.wMap .leaflet-control-attribution {
+  font: 11px/1.4 Arial;
+  max-width: 100%;
+  white-space: normal;
+}
+.wPoint {
+  margin: 10px 0 14px;
+  max-width: 100%;
+  min-width: 0;
+}
+.wPoint button,
+.wToggle {
+  min-height: 48px;
+  color: #144971;
+  font-weight: 650;
+  font-size: 15px;
+}
+.wToggle {
+  width: 100%;
+  border: 1px solid #bfcede;
+  background: #f4f8fc;
+  border-radius: 12px;
+  justify-content: center;
+  padding: 9px 10px;
+}
+.wCoords {
+  flex-wrap: wrap;
+  font-size: 14px;
+  font-variant-numeric: tabular-nums;
+  min-height: 40px;
+}
+.wCoords button {
+  margin-left: auto;
+}
+.wPoint small {
+  display: block;
+  font-size: 14px;
+  line-height: 1.45;
+}
+.quick input[type="datetime-local"] {
+  min-width: 0;
+  width: 100%;
+  max-width: 100%;
+}

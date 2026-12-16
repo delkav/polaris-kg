@@ -91,6 +91,7 @@ type Job = {
   data: Case;
   revision?: number;
   blocked?: boolean;
+  ended?: boolean;
 };
 let connection: Promise<IDBDatabase> | undefined;
 function openStore() {
@@ -136,7 +137,11 @@ async function deliver(job: Job) {
     else await resubmit({ ...data, revision }, data);
   } catch (e: any) {
     if (networkError(e)) throw e;
-    if (e.code !== "23505" && !(revision !== undefined && e.code === "P0001"))
+    if (
+      e.code !== "23505" &&
+      e.code !== "P0801" &&
+      !(revision !== undefined && e.code === "P0001")
+    )
       throw e;
     const result = await db
       .from("polaris_cases")
@@ -230,7 +235,9 @@ export function useOutbox(
             break;
           }
           if (e.message === "session") break;
-          await transact("readwrite", (s) => s.put({ ...job, blocked: true }));
+          await transact("readwrite", (s) =>
+            s.put({ ...job, blocked: true, ended: e.code === "P0801" }),
+          );
           continue;
         }
         await erase(job);

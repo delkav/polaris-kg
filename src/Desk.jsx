@@ -1,3 +1,7 @@
+import { WitnessMap, verdict } from "./Witness";
+import leafletStyle from "leaflet/dist/leaflet.css?inline";
+import witnessStyle from "./witness.css?inline";
+const ru = (text) => text;
 import { markDown, networkError } from "./offline";
 import React, { useState as use, useRef, useEffect } from "react";
 import { createPortal } from "react-dom";
@@ -18,7 +22,7 @@ export default function Desk(props) {
       {host &&
         createPortal(
           <>
-            <style>{css}</style>
+            <style>{css + leafletStyle + witnessStyle}</style>
             <App {...props} />
           </>,
           host,
@@ -313,9 +317,15 @@ function App({ cases, uid, exit, reload, problem, offline, restored, retry }) {
   const locked = useRef(false);
   const all = React.useMemo(() => cases.map((c) => view(c, log)), [cases, log]);
   const rows = all.filter((x) => x.kind !== "sighting");
+  const [reviewFilter, filterReview] = use("all");
   const messages = all
     .filter((x) => x.kind === "sighting")
-    .map((x) => ({ ...x, read: x.s === 6 }));
+    .map((x) => ({ ...x, read: x.s === 6 }))
+    .sort(
+      (a, b) =>
+        Number(a.read) - Number(b.read) ||
+        String(b.raw.created_at).localeCompare(String(a.raw.created_at)),
+    );
   useEffect(() => {
     let live = true;
     events()
@@ -350,6 +360,15 @@ function App({ cases, uid, exit, reload, problem, offline, restored, retry }) {
     [toast, Z] = use("");
   const r = all.find((x) => x.id === id),
     unread = messages.filter((m) => !m.read).length;
+  const matching = messages.filter(
+    (m) =>
+      (reviewFilter === "all" ||
+        (reviewFilter === "pending" ? !m.read : m.read)) &&
+      [m.name, m.place, m.id, m.raw.details?.subject]
+        .join(" ")
+        .toLowerCase()
+        .includes(query.trim().replace(/^№/, "").toLowerCase()),
+  );
   const nav = [
     ["Заявки", Inbox, rows.filter((x) => !x.s).length],
     ["Ориентировки", FileText],
@@ -373,6 +392,7 @@ function App({ cases, uid, exit, reload, problem, offline, restored, retry }) {
   };
   function page(n) {
     S(n);
+    filterReview("all");
     reset();
     I(null);
     U(false);
@@ -410,7 +430,10 @@ function App({ cases, uid, exit, reload, problem, offline, restored, retry }) {
           checked: patch.s === 3 ? "true" : "",
           poster: patch.s === 3 ? draft : undefined,
         };
-      if (patch.raw) {
+      if (patch.result) {
+        action = "review";
+        data = { result: patch.result };
+      } else if (patch.raw) {
         const other = patch.photos.filter((_, i) => i !== patch.cover);
         action = "edit";
         data = {
@@ -514,35 +537,90 @@ function App({ cases, uid, exit, reload, problem, offline, restored, retry }) {
       </div>
     );
   }
-  function witness(m, i) {
+  function witness(m) {
     return (
-      <div className="witness" key={m.id}>
-        <div className="between">
-          <b>
-            {m.name} · №{m.short}
-          </b>
-          <small>{m.read ? "Прочитано" : "Новое"}</small>
+      <button key={m.id} className="wMsg" onClick={() => open(m, 0)}>
+        <span className="wMsgIcon">
+          {m.raw.photo ? <img alt="" src={m.raw.photo} /> : <MessageSquare />}
+        </span>
+        <span>
+          <b>{m.name}</b>
+          <small>
+            {date(m.date)} · {m.time} · {m.place}
+          </small>
+          <small>
+            Поиск №{m.raw.details?.subject?.slice(0, 8)} · Сообщение №{m.short}
+          </small>
+        </span>
+        <span className={"wFlag " + (m.read ? "done" : "")}>
+          {verdict(m.raw, ru)}
+        </span>
+        <ChevronRight />
+      </button>
+    );
+  }
+  function linked(x) {
+    if ((!dirty && !note.trim()) || confirm("Перейти без сохранения?"))
+      open(x, 0);
+  }
+  function review(m) {
+    const subject = rows.find((x) => x.id === m.raw.details?.subject);
+    return (
+      <div className="wRead">
+        <div className="private">
+          <b>Сведения очевидца · Только для проверки</b>
+          <p>Эта информация не попадёт в публичную ленту.</p>
         </div>
-        <p>
-          {date(m.date)} {m.time} · {m.place}
-        </p>
-        <p>{m.desc}</p>
-        <p>Контакт · {m.raw.contact}</p>
-        <div className="flex">
-          {!m.read && (
-            <button
-              className="outline"
-              onClick={() => update(m, "Отмечено прочитанным", { s: 6 })}
-            >
-              <CheckCheck />
-              Прочитано
-            </button>
-          )}
-          <button onClick={() => open(m, 3)}>
-            История
-            <ChevronRight />
+        {subject ? (
+          <button className="outline" onClick={() => linked(subject)}>
+            Поиск №{subject.short} · {status[subject.s]} <ChevronRight />
           </button>
-        </div>
+        ) : (
+          <p>Поиск №{m.raw.details?.subject?.slice(0, 8)} недоступен</p>
+        )}
+        <h3>Где и когда видели</h3>
+        <b>{m.place}</b>
+        <p>
+          {date(m.date)} · {m.time} по Бишкеку
+        </p>
+        <WitnessMap key={m.id} t={ru} offline={offline} details={m.raw.details} />
+        <h3>Направление движения</h3>
+        <p>{m.raw.details?.direction || "Неизвестно"}</p>
+        <h3>Наблюдения</h3>
+        <p>{m.desc || "Нет подробностей"}</p>
+        {m.raw.photo && (
+          <img className="wEvidence" alt="Фото от очевидца" src={m.raw.photo} />
+        )}
+        <h3>Контакт очевидца</h3>
+        <p>{m.raw.contact}</p>
+        {m.s === 0 ? (
+          <>
+            <h3>Результат проверки</h3>
+            <p>
+              Очевидец увидит результат. Внутренние заметки останутся закрытыми.
+            </p>
+            <div className="wDecide">
+              {[
+                ["useful", "Принять в работу"],
+                ["unconfirmed", "Не подтвердилось"],
+              ].map(([result, text]) => (
+                <button
+                  key={result}
+                  className={result === "useful" ? "primary" : "outline"}
+                  disabled={busy || offline}
+                  onClick={() => {
+                    if (confirm(text + "? Решение будет записано в историю."))
+                      void update(m, "Решение сохранено", { result });
+                  }}
+                >
+                  {text}
+                </button>
+              ))}
+            </div>
+          </>
+        ) : (
+          <div className="notice">{verdict(m.raw, ru)}</div>
+        )}
       </div>
     );
   }
@@ -656,7 +734,7 @@ function App({ cases, uid, exit, reload, problem, offline, restored, retry }) {
                 }
               </p>
             </div>
-            <span className="demo">ДЕМО · V0.7</span>
+            <span className="demo">ДЕМО · V0.8</span>
           </div>
           {section === 0 && (
             <div className="stats">
@@ -803,11 +881,40 @@ function App({ cases, uid, exit, reload, problem, offline, restored, retry }) {
                 )}
               </>
             ) : section === 2 ? (
-              messages.length ? (
-                messages.map(witness)
-              ) : (
-                <p className="empty">Сообщений пока нет</p>
-              )
+              <>
+                <div className="bar">
+                  <label className="search">
+                    <Search />
+                    <input
+                      type="search"
+                      placeholder="Имя, место или номер"
+                      aria-label="Поиск свидетельств"
+                      value={query}
+                      onChange={(e) => Q(e.target.value)}
+                    />
+                  </label>
+                  <select
+                    aria-label="Проверка свидетельств"
+                    value={reviewFilter}
+                    onChange={(e) => filterReview(e.target.value)}
+                  >
+                    <option value="all">Все · {messages.length}</option>
+                    <option value="pending">На проверке · {unread}</option>
+                    <option value="done">
+                      Проверены · {messages.length - unread}
+                    </option>
+                  </select>
+                </div>
+                {matching.length ? (
+                  matching.map(witness)
+                ) : (
+                  <p className="empty">
+                    {messages.length
+                      ? "Нет подходящих сообщений"
+                      : "Сообщений пока нет"}
+                  </p>
+                )}
+              </>
             ) : (
               <div className="log">
                 {all
@@ -823,7 +930,10 @@ function App({ cases, uid, exit, reload, problem, offline, restored, retry }) {
         <Popup wide close={close}>
           <div className="sheetHead">
             <div className="between">
-              <span className="sub">Заявка №{r.short} · Бишкек</span>
+              <span className="sub">
+                {r.kind === "sighting" ? "Свидетельство" : "Заявка"} №{r.short}{" "}
+                · Бишкек
+              </span>
               <button aria-label="Закрыть" onClick={close}>
                 <X />
               </button>
@@ -835,7 +945,11 @@ function App({ cases, uid, exit, reload, problem, offline, restored, retry }) {
                   {r.name}
                   {r.age !== "" ? ", " + r.age + " " + years(r.age) : ""}
                 </h2>
-                <Badge s={r.s} />
+                {r.kind === "sighting" ? (
+                  <b className="wFlag">{verdict(r.raw, ru)}</b>
+                ) : (
+                  <Badge s={r.s} />
+                )}
               </div>
             </div>
           </div>
@@ -847,7 +961,7 @@ function App({ cases, uid, exit, reload, problem, offline, restored, retry }) {
                 disabled={k === 1 && r.kind !== "full"}
                 onClick={() => B(k)}
               >
-                {x}
+                {r.kind === "sighting" && k === 0 ? "Сообщение" : x}
                 {k === 2 && r.notes.length > 0 ? " · " + r.notes.length : ""}
               </button>
             ))}
@@ -859,7 +973,9 @@ function App({ cases, uid, exit, reload, problem, offline, restored, retry }) {
                 {toast}
               </div>
             )}
-            {tab === 0 ? (
+            {tab === 0 && r.kind === "sighting" ? (
+              review(r)
+            ) : tab === 0 ? (
               <>
                 <div className="between">
                   <h3>Сведения о пропавшем</h3>
@@ -897,11 +1013,7 @@ function App({ cases, uid, exit, reload, problem, offline, restored, retry }) {
                     </div>
                   ))}
                 </div>
-                <h3>
-                  {r.kind === "sighting"
-                    ? "Сведения очевидца"
-                    : "Одежда и приметы"}
-                </h3>
+                <h3>Одежда и приметы</h3>
                 <p>{r.desc}</p>
                 {r.photos.length > 0 && (
                   <div className="flex thumbs">
@@ -932,6 +1044,24 @@ function App({ cases, uid, exit, reload, problem, offline, restored, retry }) {
                     <Details a={r.raw.details} t={(ru) => ru} />
                   </details>
                 )}
+                {r.kind === "full" &&
+                  messages.some((m) => m.raw.details?.subject === r.id) && (
+                    <>
+                      <h3>Свидетельства по этому поиску</h3>
+                      {messages
+                        .filter((m) => m.raw.details?.subject === r.id)
+                        .map((m) => (
+                          <button
+                            className="wRelated"
+                            key={m.id}
+                            onClick={() => linked(m)}
+                          >
+                            {date(m.date)} · {m.time} · {m.place} ·{" "}
+                            {verdict(m.raw, ru)} <ChevronRight />
+                          </button>
+                        ))}
+                    </>
+                  )}
                 {r.raw.feedback && <p>Ответ заявителю · {r.raw.feedback}</p>}
                 {rows
                   .filter(
@@ -961,9 +1091,7 @@ function App({ cases, uid, exit, reload, problem, offline, restored, retry }) {
                   </p>
                 )}
                 <div className="actions">
-                  {r.kind === "sighting" ? (
-                    r.s === 0 && statusBtn(6, "Прочитано", "primary")
-                  ) : r.kind === "quick" ? (
+                  {r.kind === "quick" ? (
                     [0, 1].includes(r.s) && (
                       <>
                         {statusBtn(5, "Отклонить", "danger")}

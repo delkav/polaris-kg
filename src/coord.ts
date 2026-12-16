@@ -51,6 +51,10 @@ function when(v?: string) {
     : "Дата неизвестна";
 }
 function label(e: Entry) {
+  if (e.action === "review")
+    return e.body === "useful"
+      ? "Свидетельство принято в работу"
+      : "Свидетельство не подтверждено";
   if (e.action === "resubmit")
     return "Заявка дополнена · Нужно уточнить → На проверке";
   if (e.action === "status") {
@@ -84,7 +88,10 @@ export function view(c: Case, entries: Entry[]) {
   logs.push({
     at: when(c.created_at),
     by: "Заявитель",
-    what: "Заявка зарегистрирована",
+    what:
+      d.kind === "sighting"
+        ? "Получено свидетельство"
+        : "Заявка зарегистрирована",
     stamp: c.created_at || "",
   });
   const notes = related
@@ -127,19 +134,25 @@ export async function manage(
   const rev = row.revision || 0;
   if (db) {
     const { error } =
-      action === "status" && payload.status === "active"
-        ? await db.rpc("polaris_publish_demo", {
+      action === "review"
+        ? await db.rpc("polaris_review_sighting", {
             p_id: row.id,
             p_revision: rev,
-            p_poster: payload.poster,
-            p_confirm: payload.checked === "true",
+            p_result: payload.result,
           })
-        : await db.rpc("polaris_manage", {
-            p_id: row.id,
-            p_revision: rev,
-            p_action: action,
-            p_data: payload,
-          });
+        : action === "status" && payload.status === "active"
+          ? await db.rpc("polaris_publish_demo", {
+              p_id: row.id,
+              p_revision: rev,
+              p_poster: payload.poster,
+              p_confirm: payload.checked === "true",
+            })
+          : await db.rpc("polaris_manage", {
+              p_id: row.id,
+              p_revision: rev,
+              p_action: action,
+              p_data: payload,
+            });
     if (error) throw error;
     return;
   }
@@ -148,7 +161,13 @@ export async function manage(
   if (!c || (c.revision || 0) !== rev)
     throw Error("Обновите список и откройте заявку заново.");
   let body = payload.body || "";
-  if (action === "resubmit") {
+  if (action === "review") {
+    if (c.status !== "new" || c.details?.kind !== "sighting")
+      throw Error("Проверка недоступна");
+    c.status = "closed";
+    c.details = { ...c.details, review: payload.result };
+    body = payload.result;
+  } else if (action === "resubmit") {
     if (!correction || c.status !== "clarify" || c.owner !== row.owner)
       throw Error("Уточнение недоступно");
     Object.assign(c, correction, {

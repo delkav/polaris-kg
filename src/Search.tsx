@@ -1,3 +1,9 @@
+import {
+  WitnessMap,
+  WitnessFields,
+  WitnessPrivacy,
+  bishkekNow,
+} from "./Witness";
 import { scope } from "./offline";
 import React, { useState, useRef } from "react";
 import {
@@ -263,6 +269,7 @@ export function PublicCase({
   );
 }
 export function Quick({
+  offline,
   correction,
   t,
   target,
@@ -272,6 +279,7 @@ export function Quick({
 }: {
   t: Translate;
   target?: Case;
+  offline: boolean;
   correction?: Case;
   uid: string;
   send: (c: Case) => Promise<void>;
@@ -334,18 +342,17 @@ export function Quick({
         <input
           required
           type={type}
-          maxLength={70}
+          maxLength={sight && k === "place" ? 160 : 70}
           pattern={type === "tel" ? "[+]?[0-9](?:[ ]?[0-9]){8,14}" : ".*\\S.*"}
           value={a[k]}
           onChange={(e) => edit(k, e.target.value)}
           placeholder={hint}
-          max={
-            type === "datetime-local"
-              ? new Date(Date.now() - new Date().getTimezoneOffset() * 60000)
-                  .toISOString()
-                  .slice(0, 16)
+          min={
+            type === "datetime-local" && target && /^\d{4}-/.test(target.date)
+              ? target.date + "T00:00"
               : undefined
           }
+          max={type === "datetime-local" ? bishkekNow() : undefined}
         />
       </label>
     );
@@ -357,6 +364,20 @@ export function Quick({
       onSubmit={async (e) => {
         e.preventDefault();
         if (busy) return;
+        if (
+          sight &&
+          (!a.date ||
+            a.date > bishkekNow() ||
+            (/^\d{4}-/.test(target.date) && a.date.slice(0, 10) < target.date))
+        ) {
+          E(
+            t(
+              "Проверьте дату и время встречи (Бишкек).",
+              "Көргөн күндү жана убакытты текшериңиз (Бишкек).",
+            ),
+          );
+          return;
+        }
         if (!review) {
           move(true);
           return;
@@ -373,6 +394,13 @@ export function Quick({
             date: a.date.split("T")[0],
             district: a.district || "",
             details: {
+              ...(sight
+                ? {
+                    direction: a.details?.direction?.trim() || "",
+                    lat: a.details?.lat || "",
+                    lng: a.details?.lng || "",
+                  }
+                : {}),
               kind: sight ? "sighting" : "quick",
               subject: target?.id || "",
               time: a.date.split("T")[1] || "",
@@ -431,64 +459,27 @@ export function Quick({
             ? t("Всё верно?", "Туурабы?")
             : target?.name || t("Кого ищем?", "Кимди издейбиз?")}
         </h2>
-        <p className="hint">
-          {t(
-            "Учебная версия. Только вымышленные данные. Заявка не заменяет обращения в милицию.",
-            "Сыноо үчүн гана. Ойдон чыгарылган маалыматтарды колдонуңуз. Арыз милицияга кайрылууну алмаштырбайт.",
-          )}
-        </p>
+        {sight && (
+          <>
+            <small>
+              №{target.id.slice(0, 8)} ·{" "}
+              {t("Свидетельство", "Күбөнүн маалыматы")}
+            </small>
+            <WitnessPrivacy t={t} />
+          </>
+        )}
+        {!sight && (
+          <p className="hint">
+            {t(
+              "Учебная версия. Только вымышленные данные. Заявка не заменяет обращения в милицию.",
+              "Сыноо үчүн гана. Ойдон чыгарылган маалыматтарды колдонуңуз. Арыз милицияга кайрылууну алмаштырбайт.",
+            )}
+          </p>
+        )}
         {!review ? (
           <>
             {!sight && (
               <>
-                <label className="file">
-                  <Camera />
-                  {a.photo
-                    ? t("Заменить фото", "Алмаштыруу")
-                    : t(
-                        "Добавить фото · необязательно",
-                        "Сүрөт кошуу · милдеттүү эмес",
-                      )}
-                  <input
-                    type="file"
-                    accept="image/jpeg,image/png,image/webp"
-                    onChange={async (e) => {
-                      const f = e.target.files?.[0];
-                      if (!f) return;
-                      e.target.value = "";
-                      B(true);
-                      E("");
-                      try {
-                        edit("photo", await resize(f));
-                      } catch {
-                        E(
-                          t(
-                            "Выберите JPG, PNG или WebP до 10 МБ",
-                            "10 МБ чейин JPG, PNG же WebP тандаңыз",
-                          ),
-                        );
-                      } finally {
-                        B(false);
-                      }
-                    }}
-                  />
-                </label>
-                {a.photo && (
-                  <>
-                    <img
-                      className="photo"
-                      src={a.photo}
-                      alt={t("Фото", "Сүрөт")}
-                    />
-                    <button
-                      type="button"
-                      className="link"
-                      onClick={() => edit("photo", "")}
-                    >
-                      {t("Убрать фото", "Өчүрүү")}
-                    </button>
-                  </>
-                )}
                 {field(
                   "name",
                   t("Имя пропавшего", "Жоголгон адамдын аты"),
@@ -503,15 +494,68 @@ export function Quick({
             )}
             {sight && (
               <>
-                {field("date", t("Когда?", "Качан?"), "", "datetime-local")}
+                {field(
+                  "date",
+                  t(
+                    "Когда видели? · Время Бишкека",
+                    "Качан көрдүңүз? · Бишкек убактысы",
+                  ),
+                  "",
+                  "datetime-local",
+                )}
+                <WitnessFields a={a} set={set} t={t} offline={offline} />
                 <label>
                   {t("Что заметили?", "Эмне байкадыңыз?")}
                   <textarea
                     value={a.description}
-                    maxLength={500}
+                    maxLength={1000}
                     onChange={(e) => edit("description", e.target.value)}
                   />
                 </label>
+              </>
+            )}
+            <label className="file">
+              <Camera />
+              {a.photo
+                ? t("Заменить фото", "Алмаштыруу")
+                : t(
+                    "Добавить фото · необязательно",
+                    "Сүрөт кошуу · милдеттүү эмес",
+                  )}
+              <input
+                type="file"
+                accept="image/jpeg,image/png,image/webp"
+                onChange={async (e) => {
+                  const f = e.target.files?.[0];
+                  if (!f) return;
+                  e.target.value = "";
+                  B(true);
+                  E("");
+                  try {
+                    edit("photo", await resize(f));
+                  } catch {
+                    E(
+                      t(
+                        "Выберите JPG, PNG или WebP до 10 МБ",
+                        "10 МБ чейин JPG, PNG же WebP тандаңыз",
+                      ),
+                    );
+                  } finally {
+                    B(false);
+                  }
+                }}
+              />
+            </label>
+            {a.photo && (
+              <>
+                <img className="photo" src={a.photo} alt={t("Фото", "Сүрөт")} />
+                <button
+                  type="button"
+                  className="link"
+                  onClick={() => edit("photo", "")}
+                >
+                  {t("Убрать фото", "Өчүрүү")}
+                </button>
               </>
             )}
             {field(
@@ -535,10 +579,19 @@ export function Quick({
               <br />
               {a.place} {a.date.replace("T", " ")}
               <br />
+              {sight && a.details?.direction && (
+                <>
+                  {t("Направление", "Багыт")} · {a.details.direction}
+                  <br />
+                </>
+              )}
               {a.description}
               <br />
               {a.contact}
             </div>
+            {sight && (
+              <WitnessMap t={t} details={a.details} offline={offline} />
+            )}
             <button type="button" className="link" onClick={() => move(false)}>
               {t("Изменить", "Өзгөртүү")}
             </button>
@@ -561,7 +614,15 @@ export function Quick({
           </>
         )}
         {error && <p role="alert">{error}</p>}
-        {review && uid && (
+        {review && sight && uid && (
+          <small className="localhint">
+            {t(
+              "Без сети сообщение встанет в очередь. После завершения поиска новые свидетельства не принимаются.",
+              "Интернетсиз билдирүү кезекке коюлат. Издөө аяктаганда жаңы билдирүүлөр кабыл алынбайт.",
+            )}
+          </small>
+        )}
+        {review && !sight && uid && (
           <small className="localhint">
             {t(
               "При потере сети заявка останется в очереди на этом устройстве и отправится при восстановлении связи.",
@@ -573,7 +634,9 @@ export function Quick({
           {busy
             ? "…"
             : review
-              ? t("Отправить на проверку", "Текшерүүгө жөнөтүү")
+              ? sight
+                ? t("Отправить координатору", "Координаторго жөнөтүү")
+                : t("Отправить на проверку", "Текшерүүгө жөнөтүү")
               : t("Проверить данные", "Маалыматты текшерүү")}
           <ArrowRight size={19} />
         </button>

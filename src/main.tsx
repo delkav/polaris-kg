@@ -1,3 +1,4 @@
+import { WitnessMap, verdict } from "./Witness";
 import { card, useFeed } from "./feed";
 import {
   CircleCheck,
@@ -320,7 +321,7 @@ function App() {
       (c.details?.kind === "quick"
         ? t("Быстрая заявка · ", "Тез арыз · ")
         : c.details?.kind === "sighting"
-          ? t("Встреча · ", "Жолугушуу · ")
+          ? t("Свидетельство · ", "Күбөнүн маалыматы · ")
           : c.details?.parent
             ? t("Дополнение · ", "Кошумча · ")
             : "") + c.name
@@ -707,7 +708,8 @@ function App() {
           quickCorrection) &&
           (!db || uid) && (
             <Quick
-              key={page + uid}
+              key={page + uid + (page === "sight" ? publicId : "")}
+              offline={!net.online}
               correction={quickCorrection}
               uid={uid}
               t={t}
@@ -807,7 +809,15 @@ function App() {
                         { dateStyle: "short", timeStyle: "short" },
                       )}
                     </p>
-                    {job.blocked && (
+                    {job.ended && (
+                      <p className="problem">
+                        {t(
+                          "Поиск завершён или снят с публикации. Сообщение не принято.",
+                          "Издөө аяктады же жарыя алынды. Билдирүү кабыл алынган жок.",
+                        )}
+                      </p>
+                    )}
+                    {job.blocked && !job.ended && (
                       <p className="problem">
                         {t(
                           "Автоотправка остановлена. Проверьте статус и данные заявки перед повтором.",
@@ -850,7 +860,12 @@ function App() {
               )
               .map((c) => (
                 <button key={c.id} className="row" onClick={() => open(c)}>
-                  {title(c)} <em>{statuses[c.status]}</em>
+                  {title(c)}{" "}
+                  <em>
+                    {c.details?.kind === "sighting"
+                      ? verdict(c, t)
+                      : statuses[c.status]}
+                  </em>
                 </button>
               ))}
             <button
@@ -883,6 +898,24 @@ function App() {
                 .filter(Boolean)
                 .join(" · ")}
             </p>
+            {kind === "sighting" && (
+              <>
+                <p>
+                  {t("Ориентировка", "Издөө барагы")} №
+                  {selected.details?.subject?.slice(0, 8)}
+                </p>
+                {selected.details?.direction && (
+                  <p>
+                    {t("Направление", "Багыт")} · {selected.details.direction}
+                  </p>
+                )}
+                <WitnessMap
+                  offline={!net.online}
+                  t={t}
+                  details={selected.details}
+                />
+              </>
+            )}
             <p>{selected.description}</p>
             {kind && (
               <p>
@@ -953,7 +986,11 @@ function App() {
                 />
               </>
             )}
-            <p>{statuses[selected.status]}</p>
+            <p>
+              {kind === "sighting"
+                ? verdict(selected, t)
+                : statuses[selected.status]}
+            </p>
             {selected.feedback &&
               !(selected.status === "clarify" && selected.owner === uid) && (
                 <div className="hint">
