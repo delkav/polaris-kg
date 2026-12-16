@@ -80,7 +80,12 @@ const auto = (r) =>
     [r.district, r.place].filter(Boolean).join(" · "),
     [r.date.split("-").reverse().join("."), r.time].filter(Boolean).join(" · "),
     r.height && "Рост " + r.height + " см",
-    r.desc,
+    // The questionnaire summary already starts with the height, if supplied.
+    r.height
+      ? r.desc.replace(/^(?:Рост\s+)?(\d{1,3})\s*см(?:,\s*|$)/i, (prefix, cm) =>
+          cm === String(r.height) ? "" : prefix,
+        )
+      : r.desc,
   ]
     .filter(Boolean)
     .join("\n");
