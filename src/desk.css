@@ -602,44 +602,10 @@ button {
 .witness p {
   color: #28394f;
 }
-.poster {
-  border: 2px solid var(--navy);
-  text-align: center;
-  margin: 0 auto 22px;
-  max-width: 350px;
-}
-.poster h3,
-.poster b {
+.noticePreview {
   display: block;
-  padding: 10px;
-  color: white;
-  background: var(--navy);
-}
-.poster b {
-  background: #ab3220;
-  font-size: 12px;
-}
-.poster img {
-  max-width: 100%;
-  height: 200px;
-  object-fit: contain;
-}
-.poster div {
-  padding: 15px;
-  white-space: pre-wrap;
-}
-.poster .dummy {
-  background: #edf3fa;
-  height: 156px;
-  display: grid;
-  place-content: center;
-  justify-items: center;
-  color: #506681;
-}
-.dummy svg {
-  width: 62px;
-  height: 62px;
-  margin-bottom: 8px;
+  width: 100%;
+  margin: 0 auto 14px;
 }
 label {
   display: grid;
@@ -1034,14 +1000,17 @@ button {
   word-break: break-word;
 }
 @media print {
-  :host(:has(.exports)) .deskContent > :not(.wide),
+  .deskContent:has(.exports) > :not(.wide),
   .wide:has(.exports) .sheetHead,
   .wide:has(.exports) .tabs,
   .wide:has(.exports) .inside > :not(.exports),
   .exports button {
     display: none !important;
   }
-  .wide:has(.exports) {
+  .wide:has(.exports) .inside {
+    padding: 0;
+  }
+  dialog.wide:has(.exports) {
     position: static;
     max-height: none;
     overflow: visible;
@@ -1050,7 +1019,8 @@ button {
     box-shadow: none;
   }
   .exports img {
-    height: 92vh;
+    height: 90vh;
+    display: block;
     object-fit: contain;
   }
   dialog::backdrop {

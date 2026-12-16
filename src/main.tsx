@@ -20,11 +20,10 @@ import {
   Photo,
   Card,
   Exports,
-  Team,
   examples,
   displayDate,
 } from "./Search";
-import { Plus, X, List, UsersRound, Search } from "lucide-react";
+import { FileText, X, List, Search } from "lucide-react";
 import { Report, Details } from "./Report";
 import React, { useState, useEffect } from "react";
 import { createRoot } from "react-dom/client";
@@ -185,8 +184,7 @@ function App() {
       C(blank);
       I("");
       seed(undefined);
-      if (["item", "correct", "form", "quick", "sight"].includes(page))
-        go("profile");
+      if (["item", "correct", "form", "sight"].includes(page)) go("profile");
     }
   }, [uid]);
   const autoOpened = React.useRef("");
@@ -340,6 +338,7 @@ function App() {
       <Desk
         key={uid}
         cases={rows}
+        published={feed.snapshot?.items}
         uid={uid}
         offline={!net.online}
         retry={net.retry}
@@ -441,9 +440,7 @@ function App() {
           </button>
         )}
         {msg && <p role="alert">{msg}</p>}
-        {["item", "sos", "public", "quick", "sight", "poster"].includes(
-          page,
-        ) && (
+        {["item", "sos", "public", "sight", "poster"].includes(page) && (
           <button
             className="link back"
             onClick={() =>
@@ -462,9 +459,15 @@ function App() {
         )}
         {(home || map) && (
           <>
-            <button className="cta lead" onClick={() => requireLogin("quick")}>
-              <Plus />
-              {t("Сообщить о пропаже", "Арыз берүү")}
+            <button
+              className="cta lead second"
+              onClick={() => {
+                seed(undefined);
+                requireLogin("form");
+              }}
+            >
+              <FileText />
+              {t("Подать полную заявку", "Толук арыз берүү")}
             </button>
             <div className="switch">
               {["home", "map"].map((p, i) => (
@@ -697,30 +700,23 @@ function App() {
         {page === "poster" && current && !stale && png && (
           <Exports png={png} t={t} />
         )}
-        {page === "team" && <Team t={t} />}
+
         {quickCorrection && (
           <button className="link" onClick={() => go("item")}>
             {t("Назад", "Артка")}
           </button>
         )}
-        {(page === "quick" ||
-          (page === "sight" && current) ||
-          quickCorrection) &&
-          (!db || uid) && (
-            <Quick
-              key={page + uid + (page === "sight" ? publicId : "")}
-              offline={!net.online}
-              correction={quickCorrection}
-              uid={uid}
-              t={t}
-              target={page === "sight" ? current : undefined}
-              send={send}
-              full={(draft) => {
-                seed(draft);
-                go("form");
-              }}
-            />
-          )}
+        {((page === "sight" && current) || quickCorrection) && (!db || uid) && (
+          <Quick
+            key={page + uid + (page === "sight" ? publicId : "")}
+            offline={!net.online}
+            correction={quickCorrection}
+            uid={uid}
+            t={t}
+            target={page === "sight" ? current : undefined}
+            send={send}
+          />
+        )}
         {page === "sos" && (
           <>
             <h2>{t("Экстренная помощь", "Шашылыш жардам")}</h2>
@@ -1131,8 +1127,8 @@ function App() {
       </main>
       {!(page === "public" && current?.status === "active") && (
         <nav>
-          {[Search, ClipboardList, UsersRound, UserRound].map((Icon, i) => {
-            const p = ["home", "cases", "team", "profile"][i];
+          {[Search, ClipboardList, UserRound].map((Icon, i) => {
+            const p = ["home", "cases", "profile"][i];
             return (
               <button
                 key={p}
@@ -1145,8 +1141,8 @@ function App() {
                 <Icon size={22} />
                 {
                   (ky
-                    ? ["Издөө", "Арыздар", "Ыктыярчы", "Профиль"]
-                    : ["Поиск", "Заявки", "Волонтёры", "Профиль"])[i]
+                    ? ["Издөө", "Арыздар", "Профиль"]
+                    : ["Поиск", "Заявки", "Профиль"])[i]
                 }
               </button>
             );

@@ -460,61 +460,6 @@ input[type="checkbox"] {
   background: #fff1eb;
   color: #89291a;
 }
-.zones {
-  aspect-ratio: 1;
-  position: relative;
-  display: grid;
-  grid-template-columns: repeat(3, 1fr);
-  gap: 3px;
-  background: repeating-linear-gradient(
-    82deg,
-    #dae4ed 0 14px,
-    #f2f6f8 15px 18px
-  );
-  border-radius: 15px;
-  overflow: hidden;
-}
-.zones svg {
-  position: absolute;
-  inset: 0;
-  height: 100%;
-  width: 100%;
-  pointer-events: none;
-}
-.zones button {
-  background: #ffffff90;
-  border: 1px solid #52657c;
-  border-radius: 9px;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  flex-direction: column;
-  gap: 5px;
-}
-.zones span {
-  font-size: 12px;
-}
-.zones button.checked {
-  background: #d7f4e6;
-}
-.zones .selected {
-  box-shadow: inset 0 0 0 3px #b92d21;
-}
-.zoneButtons {
-  display: flex;
-  gap: 5px;
-}
-.zoneButtons button {
-  flex: 1;
-  text-align: center;
-  background: #edf1f5;
-  border-radius: 10px;
-  font-size: 14px;
-}
-.zoneButtons button[aria-pressed="true"] {
-  background: var(--ink);
-  color: white;
-}
 .report progress {
   accent-color: var(--red);
 }
@@ -619,4 +564,10 @@ input[type="range"] {
 }
 .quick .cta {
   margin: 10px 0;
+}
+@media print {
+  @page {
+    size: A4 landscape;
+    margin: 8mm;
+  }
 }

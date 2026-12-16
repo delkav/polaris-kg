@@ -9,6 +9,7 @@ import { db, districts, resize } from "./data";
 import { codes, status, events, view, manage } from "./coord";
 import { Details } from "./Report";
 import { Exports } from "./Search";
+import { makeNotice, noticeError, officialContacts } from "./notice";
 import { poster } from "./output";
 import css from "./desk.css?inline";
 export default function Desk(props) {
@@ -48,7 +49,6 @@ import {
   Radio,
   ArrowUpRight,
   X,
-  UserRound,
   Menu,
   ChevronLeft,
   ImagePlus,
@@ -79,22 +79,38 @@ const date = (d) =>
       : d === yesterday
         ? "Вчера"
         : d.split("-").reverse().join(".");
-const auto = (r) =>
-  [
-    r.name + (r.age !== "" ? ", " + r.age + " " + years(r.age) : ""),
-    [r.district, r.place].filter(Boolean).join(" · "),
-    [r.date.split("-").reverse().join("."), r.time].filter(Boolean).join(" · "),
-    r.height && "Рост " + r.height + " см",
-    // The questionnaire summary already starts with the height, if supplied.
-    r.height
-      ? r.desc.replace(
-          /^(?:Рост\s+)?(\d{1,3})\s*см(?:,\s*|$)/i,
-          (prefix, cm) => (cm === String(r.height) ? "" : prefix),
-        )
-      : r.desc,
-  ]
-    .filter(Boolean)
-    .join("\n");
+const auto = (r) => makeNotice(r, years(r.age));
+function Preview({ id, photo, text }) {
+  const [src, set] = use("");
+  const [failed, fail] = use(false);
+  useEffect(() => {
+    let live = true;
+    set("");
+    fail(false);
+    const timer = setTimeout(
+      () =>
+        poster({ id, photo, poster_text: text })
+          .then((image) => {
+            if (live) set(image);
+          })
+          .catch(() => {
+            if (live) fail(true);
+          }),
+      180,
+    );
+    return () => {
+      live = false;
+      clearTimeout(timer);
+    };
+  }, [id, photo, text]);
+  return failed ? (
+    <p role="alert">Не удалось собрать макет. Проверьте фотографию.</p>
+  ) : src ? (
+    <img className="noticePreview" src={src} alt="Предпросмотр ориентировки" />
+  ) : (
+    <p>Подготовка макета…</p>
+  );
+}
 function years(n) {
   n = +n;
   return n % 100 >= 11 && n % 100 <= 14
@@ -308,7 +324,17 @@ function FormEdit({ r, save, close }) {
     </form>
   );
 }
-function App({ cases, uid, exit, reload, problem, offline, restored, retry }) {
+function App({
+  cases,
+  published,
+  uid,
+  exit,
+  reload,
+  problem,
+  offline,
+  restored,
+  retry,
+}) {
   const [log, J] = use([]),
     [error, fail] = use(""),
     [busy, W] = use(false),
@@ -583,7 +609,12 @@ function App({ cases, uid, exit, reload, problem, offline, restored, retry }) {
         <p>
           {date(m.date)} · {m.time} по Бишкеку
         </p>
-        <WitnessMap key={m.id} t={ru} offline={offline} details={m.raw.details} />
+        <WitnessMap
+          key={m.id}
+          t={ru}
+          offline={offline}
+          details={m.raw.details}
+        />
         <h3>Направление движения</h3>
         <p>{m.raw.details?.direction || "Неизвестно"}</p>
         <h3>Наблюдения</h3>
@@ -624,7 +655,12 @@ function App({ cases, uid, exit, reload, problem, offline, restored, retry }) {
       </div>
     );
   }
-  const dirty = r && draft !== (r.text ?? auto(r));
+  const dirty = r && r.s < 3 && draft !== (r.text ?? auto(r));
+  const copy =
+    r?.s === 3
+      ? (published?.find((p) => p.id === r.id)?.poster ?? draft)
+      : draft;
+  const invalid = noticeError(copy);
   const close = () => {
     if ((dirty || note.trim()) && !confirm("Закрыть без сохранения изменений?"))
       return;
@@ -734,7 +770,7 @@ function App({ cases, uid, exit, reload, problem, offline, restored, retry }) {
                 }
               </p>
             </div>
-            <span className="demo">ДЕМО · V0.8</span>
+            <span className="demo">ДЕМО · V0.9</span>
           </div>
           {section === 0 && (
             <div className="stats">
@@ -1122,19 +1158,17 @@ function App({ cases, uid, exit, reload, problem, offline, restored, retry }) {
               </>
             ) : tab === 1 ? (
               <>
-                <div className="poster">
-                  <h3>POLARIS KG · ДЕМО</h3>
-                  {r.photos.length ? (
-                    <img src={r.photos[r.cover]} />
-                  ) : (
-                    <div className="dummy">
-                      <UserRound />
-                      Нет фотографии
-                    </div>
-                  )}
-                  <div>{draft}</div>
-                  <b>УЧЕБНЫЙ МАКЕТ · НЕ РАСПРОСТРАНЯТЬ</b>
-                </div>
+                <Preview
+                  id={r.id}
+                  photo={r.photos[r.cover] || ""}
+                  text={copy}
+                />
+                <p>
+                  {officialContacts
+                    ? "Настроены контакты организации. Проверьте номера и QR-код."
+                    : "Учебный шаблон · QR-код содержит номер поиска. Реальные телефоны и ссылки отключены."}
+                </p>
+                {invalid && <p role="alert">{invalid}</p>}
                 {r.s === 2 && r.raw.details?.share !== "yes" && (
                   <p role="alert">
                     Публикация недоступна без согласия на учебную ориентировку.
@@ -1146,7 +1180,7 @@ function App({ cases, uid, exit, reload, problem, offline, restored, retry }) {
                       Текст ориентировки
                       <textarea
                         maxLength={2400}
-                        rows={5}
+                        rows={9}
                         value={draft}
                         onChange={(e) => {
                           show("");
@@ -1157,7 +1191,8 @@ function App({ cases, uid, exit, reload, problem, offline, restored, retry }) {
                     <p>
                       В ленту попадёт весь текст макета. Убери контакты, точный
                       адрес и данные о здоровье. Первая строка — имя и возраст,
-                      вторая — ориентир.
+                      вторая — населённый пункт и район. Проверь заголовок и год
+                      рождения. Для нового шаблона нажми «По анкете».
                     </p>
                     <div className="actions">
                       <button
@@ -1170,7 +1205,7 @@ function App({ cases, uid, exit, reload, problem, offline, restored, retry }) {
                       </button>
                       <button
                         className="outline"
-                        disabled={!dirty || !draft.trim()}
+                        disabled={!dirty || !!invalid || busy || offline}
                         onClick={() =>
                           update(r, "Текст макета сохранён", { text: draft })
                         }
@@ -1181,7 +1216,7 @@ function App({ cases, uid, exit, reload, problem, offline, restored, retry }) {
                         <button
                           disabled={
                             dirty ||
-                            !draft.trim() ||
+                            !!invalid ||
                             busy ||
                             offline ||
                             r.raw.details?.share !== "yes"
@@ -1206,13 +1241,13 @@ function App({ cases, uid, exit, reload, problem, offline, restored, retry }) {
                   <>
                     <button
                       className="outline"
-                      disabled={dirty}
+                      disabled={dirty || !!invalid}
                       onClick={async () => {
                         try {
                           show(
                             await poster({
                               ...r.raw,
-                              poster_text: draft,
+                              poster_text: copy,
                               photo: r.photos[r.cover] || "",
                             }),
                           );

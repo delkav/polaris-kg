@@ -481,7 +481,7 @@ export function Report({
         return (
           <>
             {fields(
-              "date unknown time city district place street direction events",
+              "date unknown time city district place street landmark direction events",
             )}
           </>
         );
@@ -516,7 +516,7 @@ export function Report({
               t("Брюки, юбка и обувь", "Шым, юбка жана бут кийим"),
               "bottom shoes",
             )}
-            {fields("accessories other")}
+            {fields("accessories belongings other")}
           </>
         );
       case 4:
@@ -616,7 +616,7 @@ export function Report({
             <h2>{t("Перед подачей заявки", "Арыз берерден мурун")}</h2>
             <p className="notice">
               {t(
-                "Учебная версия. Используйте только вымышленные данные и тестовые фото. Заявка волонтёрам не заменяет обращения в милицию.",
+                "Учебная версия. Используйте только вымышленные данные и тестовые фото. Заявка в POLARIS не заменяет обращения в милицию.",
                 "Сыноо үчүн гана. Ойдон чыгарылган маалыматтарды жана сыноо сүрөттөрүн колдонуңуз. Арыз милицияга кайрылууну алмаштырбайт.",
               )}
             </p>

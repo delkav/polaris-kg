@@ -15,7 +15,6 @@ import {
   Share2,
   Camera,
   ArrowRight,
-  LocateFixed,
 } from "lucide-react";
 import { blank, resize, districts, type Case } from "./data";
 import type { Translate } from "./questions";
@@ -274,7 +273,6 @@ export function Quick({
   t,
   target,
   send,
-  full,
   uid,
 }: {
   t: Translate;
@@ -283,7 +281,6 @@ export function Quick({
   correction?: Case;
   uid: string;
   send: (c: Case) => Promise<void>;
-  full: (draft: Case) => void;
 }) {
   const draftKey = [
     "polaris:short",
@@ -640,11 +637,6 @@ export function Quick({
               : t("Проверить данные", "Маалыматты текшерүү")}
           <ArrowRight size={19} />
         </button>
-        {!correction && !sight && !review && (
-          <button className="link" type="button" onClick={() => full(a)}>
-            {t("Заполнить подробную анкету", "Толук арызды толтуруу")}
-          </button>
-        )}
       </fieldset>
     </form>
   );
@@ -704,99 +696,6 @@ export function Exports({ png, t }: { png: string; t: Translate }) {
         </button>
       )}
       {error && <p role="alert">{error}</p>}
-    </div>
-  );
-}
-export function Team({ t }: { t: Translate }) {
-  const [zones, S] = useState<number[]>(
-      () =>
-        JSON.parse(localStorage.getItem("polaris-demo-zones") || "null") ||
-        Array(9).fill(0),
-    ),
-    [zone, Q] = useState(4),
-    [route, T] = useState(false);
-  const states = [
-    t("Свободно", "Бош"),
-    t("В работе", "Иш жүрүүдө"),
-    t("Осмотрено", "Каралды"),
-  ];
-  function name(n: number) {
-    return "АБВ"[Math.floor(n / 3)] + (1 + (n % 3));
-  }
-  return (
-    <div className="stack">
-      <h2>{t("Квадраты поиска", "Издөө аймактары")}</h2>
-      <small>
-        {t("Осмотрено", "Каралды")} {zones.filter((s) => s === 2).length} / 9 ·
-        Демо
-      </small>
-      <div className="zones">
-        {zones.map((s, n) => (
-          <button
-            key={n}
-            className={
-              (zone === n ? "selected " : "") + (s === 2 ? "checked" : "")
-            }
-            aria-pressed={zone === n}
-            onClick={() => Q(n)}
-          >
-            {name(n)}
-            <span>{states[s]}</span>
-          </button>
-        ))}
-        {route && (
-          <svg
-            aria-label={t("Демо-маршрут", "Сыноо багыты")}
-            viewBox="0 0 300 300"
-            preserveAspectRatio="none"
-          >
-            <path
-              d="M12 14L12 84L91 89L111 78L112 16L187 15L185 92L110 106L110 184L190 186"
-              stroke="#1561b2"
-              strokeWidth="4"
-              fill="none"
-            />
-            <circle
-              cx="190"
-              cy="186"
-              r="7"
-              fill="#1464bc"
-              stroke="white"
-              strokeWidth="2"
-            />
-          </svg>
-        )}
-      </div>
-      <h3>
-        {t("Участок", "Аймак")} {name(zone)}
-      </h3>
-      <div className="zoneButtons">
-        {states.map((v, k) => (
-          <button
-            key={v}
-            aria-pressed={zones[zone] === k}
-            onClick={() => {
-              const next = zones.map((s, n) => (n === zone ? k : s));
-              S(next);
-              localStorage.setItem("polaris-demo-zones", JSON.stringify(next));
-            }}
-          >
-            {v}
-          </button>
-        ))}
-      </div>
-      <button className="cta second" onClick={() => T(!route)}>
-        <LocateFixed size={19} />
-        {route
-          ? t("Скрыть маршрут", "Багытты жашыруу")
-          : t("Пример маршрута", "Багыттын мисалы")}
-      </button>
-      <p className="hint">
-        {t(
-          "Учебная схема. Статусы хранятся только на этом устройстве. GPS и синхронизация отрядов отключены.",
-          "Сыноо схемасы. Абал ушул түзмөктө гана сакталат. GPS жана топторду шайкештештирүү өчүк.",
-        )}
-      </p>
     </div>
   );
 }
