@@ -8,7 +8,8 @@
     "build": "tsc --noEmit && vite build",
     "android": "npm run build && node android-setup.mjs",
     "apk": "npm run android && cd android && gradlew.bat assembleDebug",
-    "test": "node --test tests/ai/*.mjs tests/db.mjs"
+    "test": "node --test tests/ai/*.mjs tests/db.mjs",
+    "pages": "tsc --noEmit && node scripts/pages.mjs"
   },
   "dependencies": {
     "@capacitor/android": "^8.0.0",
