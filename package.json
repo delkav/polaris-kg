@@ -1,13 +1,14 @@
 {
   "name": "polaris-kg",
-  "version": "0.3.0",
+  "version": "2.0.0",
   "private": true,
   "type": "module",
   "scripts": {
     "dev": "vite",
     "build": "tsc --noEmit && vite build",
     "android": "npm run build && node android-setup.mjs",
-    "apk": "npm run android && cd android && gradlew.bat assembleDebug"
+    "apk": "npm run android && cd android && gradlew.bat assembleDebug",
+    "test": "node --test tests/ai/*.mjs tests/db.mjs"
   },
   "dependencies": {
     "@capacitor/android": "^8.0.0",
@@ -24,6 +25,7 @@
   },
   "devDependencies": {
     "@capacitor/cli": "^8.0.0",
+    "@electric-sql/pglite": "^0.6.3",
     "@types/react": "^19",
     "@types/react-dom": "^19",
     "typescript": "^5.9.0",

@@ -9,6 +9,7 @@ export const districts = [
   "Первомайский",
 ];
 export const blank = {
+  consent: false,
   name: "",
   age: "",
   district: districts[0],
@@ -39,7 +40,11 @@ export async function getCases() {
     .select("*")
     .order("created_at", { ascending: false });
   if (error) throw error;
-  return data as Case[];
+  return data.map((row) => ({
+    ...row,
+    photo: row.photo ?? "",
+    description: row.description ?? "",
+  })) as Case[];
 }
 export async function save(c: Case, update = false) {
   if (db) {

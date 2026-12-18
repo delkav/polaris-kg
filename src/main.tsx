@@ -1,3 +1,4 @@
+import { Activity, Correction, catalog } from "./workflow";
 import React, { useState, useEffect } from "react";
 import { createRoot } from "react-dom/client";
 import {
@@ -46,6 +47,7 @@ function App() {
   const statuses: Record<string, string> = {
     new: t("На проверке", "Текшерүүдө"),
     approved: t("Одобрено", "Бекитилди"),
+    published: t("Опубликовано", "Жарыяланды"),
     closed: t("Завершено", "Жабылды"),
   };
   function go(p: string) {
@@ -70,6 +72,12 @@ function App() {
   useEffect(() => {
     if (!db) return;
     const { data } = db.auth.onAuthStateChange((_, session) => {
+      if (!session && _ === "SIGNED_OUT") {
+        C(blank);
+        D(blank);
+        I("");
+        P("home");
+      }
       U(session?.user.id || "");
       reveal(false);
     });
@@ -111,7 +119,46 @@ function App() {
       };
     }
   }, [uid]);
-  const active = samples.filter((r) => !district || district === r.district);
+  const [published, setPublished] = useState<Case[]>([]);
+  useEffect(() => {
+    const client = db;
+    if (!client) return;
+    let live = true,
+      serial = 0;
+    const reload = () => {
+      const id = ++serial;
+      catalog()
+        .then((list) => {
+          if (live && id === serial) setPublished(list);
+        })
+        .catch((e) => {
+          if (live) M(e.message);
+        });
+    };
+    reload();
+    const channel = client
+      .channel("catalog")
+      .on(
+        "postgres_changes",
+        { event: "*", schema: "public", table: "polaris_public" },
+        reload,
+      )
+      .subscribe();
+    window.addEventListener("focus", reload);
+    return () => {
+      live = false;
+      window.removeEventListener("focus", reload);
+      void client.removeChannel(channel);
+    };
+  }, [page, uid]);
+  const visible = db ? published : samples;
+  const active = visible.filter((r) => !district || district === r.district);
+  useEffect(() => {
+    if (db && page === "item" && back !== "cases") {
+      const current = published.find((row) => row.id === selected.id);
+      if (!current) go("home");
+    }
+  }, [published, page, back, selected.id]);
   function open(c: Case) {
     A(page);
     C(c);
@@ -133,7 +180,12 @@ function App() {
       </small>
     </button>
   );
-  const field = (key: keyof Case, label: string, type = "text", max = 70) => (
+  const field = (
+    key: Exclude<keyof Case, "consent">,
+    label: string,
+    type = "text",
+    max = 70,
+  ) => (
     <label>
       {label}
       <input
@@ -269,7 +321,7 @@ function App() {
               </button>
             </div>
             {map ? (
-              <MapView rows={samples} ky={ky} district={district} choose={F} />
+              <MapView rows={visible} ky={ky} district={district} choose={F} />
             ) : (
               <div className="grid">
                 {active.map(card)}
@@ -410,7 +462,26 @@ function App() {
                   "Байланыш · координатор үчүн гана",
                 ),
               )}
-            {step === 6 && info(draft)}
+            {step === 6 && (
+              <>
+                {info(draft)}
+                {db && (
+                  <label>
+                    <input
+                      type="checkbox"
+                      checked={draft.consent}
+                      onChange={(e) =>
+                        D({ ...draft, consent: e.target.checked })
+                      }
+                    />
+                    {t(
+                      "Разрешаю публикацию тестовых имени, возраста, района, даты, описания и фото после проверки.",
+                      "Текшерүүдөн кийин сыноо аты-жөнүн, жашын, районун, күнүн, сүрөттөмөсүн жана сүрөтүн жарыялоого макулмун.",
+                    )}
+                  </label>
+                )}
+              </>
+            )}
             <button className="cta" disabled={busy}>
               {step === 6
                 ? t("Отправить", "Жөнөтүү")
@@ -455,7 +526,7 @@ function App() {
           <>
             {info(selected)}
             <p>{statuses[selected.status]}</p>
-            {admin && selected.contact && (
+            {admin && back === "cases" && (
               <>
                 <p>{selected.contact}</p>
                 {selected.status === "new" && (
@@ -467,6 +538,48 @@ function App() {
                     }
                   />
                 )}
+                {selected.status === "new" && (
+                  <Correction
+                    key={selected.id + selected.description}
+                    ky={ky}
+                    value={selected.description}
+                    apply={(description) => C({ ...selected, description })}
+                  />
+                )}
+                {db &&
+                  selected.status === "approved" &&
+                  (selected.consent ? (
+                    <button
+                      className="cta"
+                      disabled={busy}
+                      onClick={() =>
+                        run(async () => {
+                          if (
+                            !window.confirm(
+                              t(
+                                "Опубликовать имя, возраст, район, дату, описание и фото? Проверьте отсутствие частных сведений.",
+                                "Аты-жөнүн, жашын, районун, күнүн, сүрөттөмөсүн жана сүрөтүн жарыялайсызбы?",
+                              ),
+                            )
+                          )
+                            return;
+                          const c = { ...selected, status: "published" };
+                          await save(c, true);
+                          C(c);
+                          R(await getCases());
+                        })
+                      }
+                    >
+                      {t("Опубликовать на карте", "Картада жарыялоо")}
+                    </button>
+                  ) : (
+                    <p>
+                      {t(
+                        "Нет согласия на публикацию",
+                        "Жарыялоого макулдук жок",
+                      )}
+                    </p>
+                  ))}
                 {selected.status !== "closed" && (
                   <button
                     className="cta"
@@ -491,14 +604,24 @@ function App() {
                 )}
               </>
             )}
-            {selected.status === "approved" && admin && (
-              <button
-                className="link"
-                onClick={() => run(async () => I(await poster(selected)))}
-              >
-                {t("Создать ориентировку", "Издөө барагын түзүү")}
-              </button>
-            )}
+            <Activity
+              key={selected.id + uid}
+              item={selected}
+              staff={staff}
+              uid={uid}
+              ky={ky}
+              labels={statuses}
+            />
+            {["approved", "published"].includes(selected.status) &&
+              admin &&
+              back === "cases" && (
+                <button
+                  className="link"
+                  onClick={() => run(async () => I(await poster(selected)))}
+                >
+                  {t("Создать ориентировку", "Издөө барагын түзүү")}
+                </button>
+              )}
             {png && (
               <>
                 <img src={png} width="100%" />
