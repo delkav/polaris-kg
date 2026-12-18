@@ -1,3 +1,5 @@
+const version = "76378b84aecff9a5";
+const files = ["assets/index-D95SIBsO.js","assets/index-cntFwW3K.css","assets/web-CsTHMkJz.js","assets/web-DePWCs73.js","icon-180.png","icon-192.png","icon-512.png","index.html","manifest.webmanifest"];
 const prefix = "polaris-kg-shell-";
 const key = prefix + version;
 const base = self.registration.scope;

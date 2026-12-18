@@ -7,16 +7,21 @@
       content="width=device-width,initial-scale=1,viewport-fit=cover"
     />
     <meta name="theme-color" content="#142337" />
-    <link rel="manifest" href="%BASE_URL%manifest.webmanifest" />
-    <link rel="apple-touch-icon" href="%BASE_URL%icon-180.png" />
-    <link rel="icon" href="%BASE_URL%icon-192.png" />
+    <link rel="manifest" href="/polaris-kg/manifest.webmanifest" />
+    <link rel="apple-touch-icon" href="/polaris-kg/icon-180.png" />
+    <link rel="icon" href="/polaris-kg/icon-192.png" />
     <meta name="apple-mobile-web-app-title" content="Polaris KG" />
     <meta name="apple-mobile-web-app-capable" content="yes" />
     <meta name="mobile-web-app-capable" content="yes" />
     <title>POLARIS KG</title>
+    <script type="module" crossorigin src="/polaris-kg/assets/index-D95SIBsO.js"></script>
+    <link rel="stylesheet" crossorigin href="/polaris-kg/assets/index-cntFwW3K.css">
   </head>
   <body style="margin: 0">
     <div id="root"></div>
-    <script type="module" src="/src/main.tsx"></script>
-  </body>
+  <script>
+if ("serviceWorker" in navigator) {
+  navigator.serviceWorker.register("./sw.js").catch(console.error);
+}
+</script></body>
 </html>
